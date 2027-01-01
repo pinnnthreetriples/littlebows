@@ -17,13 +17,15 @@ const GUESTS_FROM = 2 ** 52; // services/identity.py: the ids of the site's gues
 const REF_KEY = "lb.web.ref";
 
 function readRef() {
+  const kept = sessionStorage.getItem(REF_KEY) || "";
+  if (kept) return kept;
   const raw = new URLSearchParams(location.search).get("ref") || "";
   const clean = raw.trim().toLowerCase();
   if (/^[a-z0-9][a-z0-9_-]{1,31}$/.test(clean)) {
     sessionStorage.setItem(REF_KEY, clean);
     return clean;
   }
-  return sessionStorage.getItem(REF_KEY) || "";
+  return "";
 }
 
 // XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
@@ -80,9 +82,11 @@ async function check() {
 }
 
 async function start() {
-  const ref = readRef();
-  const payload = { ...(await check()), ...(ref ? { ref } : {}) };
-  const done = await working($("gate-start"), async () => signIn("guest", payload, ERRORS));
+  const done = await working($("gate-start"), async () => {
+    const ref = readRef();
+    const payload = { ...(await check()), ...(ref ? { ref } : {}) };
+    return signIn("guest", payload, ERRORS);
+  });
   if (done && !done.me) await begin(); // with `me` the server has started the bot already
 }
 

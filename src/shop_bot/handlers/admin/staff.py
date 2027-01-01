@@ -1,18 +1,23 @@
 """«🤝 Сотрудники» section (main admin only): payroll, links, review queue, and CSV exports."""
 
+import asyncio
+
 from aiogram.types import BufferedInputFile
 
 from shop_bot.db.models.staff import StaffMember
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask
-from shop_bot.handlers.admin.staff_view import (
-    LINK_SECTION,
-    SECTION,
+from shop_bot.handlers.admin.staff_subview import (
     buyers_panel,
     link_card_panel,
     links_list_panel,
-    lnk,
     reviews_panel,
+)
+from shop_bot.handlers.admin.staff_view import (
+    LINK_SECTION,
+    SECTION,
+    lnk,
+    pay_confirm_panel,
     staff_card_panel,
     staff_cfg_panel,
     staff_list_panel,
@@ -21,11 +26,12 @@ from shop_bot.handlers.admin.staff_view import (
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.staff_ledger import Balances
 from shop_bot.services import admin_journal
 from shop_bot.services.commands import bot_username
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.pagination import page_count
+from shop_bot.services.pagination import page_count, paginate
 from shop_bot.services.render import Rendered
 from shop_bot.services.staff.payouts import pay_salary, resolve_review
 from shop_bot.services.staff.reports import (
@@ -36,7 +42,10 @@ from shop_bot.services.staff.reports import (
     period_since,
 )
 
-PER_PAGE = 15
+STAFF_PER_PAGE = 10
+LINKS_PER_PAGE = 10
+REVIEWS_PER_PAGE = 8
+BUYERS_PER_PAGE = 15
 PROMPTS = {
     "add": (
         "staff_add",
@@ -50,11 +59,12 @@ PROMPTS = {
     "win": ("staff_window", "Окно атрибуции в днях (0 = пожизненно, 1–3650 = N дней):"),
     "tg": (
         "staff_tg",
-        "Пришлите Telegram ID или @тег сотрудника для кабинета /staff (или 0 чтобы отвязать):",
+        "Пришлите числовой Telegram ID, @тег или перешлите сообщение сотрудника "
+        "(или 0 чтобы отвязать). Перед сохранением бот попросит подтверждение.",
     ),
     "payask": (
         "staff_payout",
-        "Пришлите сумму выплаты в USD (например: 25.50 или 25.50 | USDT TRC20):",
+        "Пришлите сумму внешней выплаты в USD (например: 25.50 или 25.50 | USDT TRC20):",
     ),
     "adj": (
         "staff_adjust",
@@ -70,11 +80,15 @@ async def _get_staff(ctx: Ctx, staff_id: int) -> StaffMember:
     return member
 
 
-async def _list(ctx: Ctx, show_archived: bool, note: str = "") -> Rendered:
+async def _list(ctx: Ctx, show_archived: bool, page_no: int = 1, note: str = "") -> Rendered:
     now = utc_now()
-    members = await ctx.uow.staff.all(include_archived=show_archived)
-    items = [(m, await ctx.uow.staff_ledger.balances(m.id, now)) for m in members]
-    return staff_list_panel(items, show_archived=show_archived, note=note)
+    all_members = await ctx.uow.staff.all(include_archived=show_archived)
+    page = paginate(all_members, page_no, STAFF_PER_PAGE)
+    balances = await ctx.uow.staff_ledger.balances_by_staff([m.id for m in page.items], now)
+    items = [(m, balances.get(m.id, Balances())) for m in page.items]
+    return staff_list_panel(
+        items, page=page.number, pages=page.total, show_archived=show_archived, note=note
+    )
 
 
 async def _card(ctx: Ctx, staff_id: int, period: str, note: str = "") -> Rendered:
@@ -96,10 +110,7 @@ async def _fx_panel(ctx: Ctx) -> Rendered:
         f"• Комиссия CryptoBot: {fee / 100:.2f}% ({fee} bps)\n\n"
         "Новые значения действуют на будущие оплаты и не меняют прошлые начисления."
     )
-    rows = [
-        [cb("✏️ Изменить курсы", stf("fxedit"))],
-        [cb("⬅️ К списку", stf("list"))],
-    ]
+    rows = [[cb("✏️ Изменить курсы", stf("fxedit"))], [cb("⬅️ К списку", stf("list"))]]
     return panel(text, rows)
 
 
@@ -107,19 +118,14 @@ async def _send_csv(ctx: Ctx, staff_id: int, period: str) -> Rendered:
     member = await _get_staff(ctx, staff_id)
     now = utc_now()
     since = await period_since(ctx.uow, member.id, period, now, ctx.config.tz)
-    entries = await ctx.uow.staff_ledger.entries(member.id, since=since)
+    entries = await ctx.uow.staff_reports.entries_for_csv(member.id, since=since)
     links = {item.id: item.code for item in await ctx.uow.staff.links_of(member.id)}
-    data = build_csv(
-        entries,
-        links,
-        now,
-        ctx.config.tz,
-        reveal_buyers=True,
-        secret=ctx.config.bot_token.get_secret_value(),
-    )
     await ctx.uow.commit()
-    stamp = now.strftime("%Y-%m-%d")
-    filename = f"staff_{member.id}_{period}_{stamp}.csv"
+    secret = ctx.config.bot_token.get_secret_value()
+    data = await asyncio.to_thread(
+        build_csv, entries, links, now, ctx.config.tz, reveal_buyers=True, secret=secret
+    )
+    filename = f"staff_{member.id}_{period}_{now:%Y-%m-%d}.csv"
     await ctx.bot.send_document(
         ctx.user_id,
         BufferedInputFile(data, filename=filename),
@@ -141,18 +147,50 @@ async def _handle_toggle(ctx: Ctx, member: StaffMember, action: str) -> Rendered
         return staff_cfg_panel(member, note=f"✅ Статус: {member.status}.")
     member.status = "archived"
     admin_journal.note(ctx.uow, ctx.user_id, "staff_edit", f"{member.name}: архив")
-    return await _list(ctx, False, f"🗄 {member.name} перемещён в архив.")
+    return await _list(ctx, False, 1, f"🗄 {member.name} перемещён в архив.")
 
 
-async def _pay_all(ctx: Ctx, staff_id: int) -> Rendered:
+async def _pay_all_ask(ctx: Ctx, staff_id: int) -> Rendered:
     member = await _get_staff(ctx, staff_id)
     bal = await ctx.uow.staff_ledger.balances(member.id, utc_now())
     if bal.available_micros <= 0:
         raise Notice("К выплате сейчас $0.00.")
-    await pay_salary(ctx.uow, member.id, bal.available_micros, "полная выплата")
-    return await _card(
-        ctx, member.id, "pay", f"✅ Выплата {fmt_usd(bal.available_micros)} зафиксирована."
+    return pay_confirm_panel(member, bal.available_micros)
+
+
+async def _pay_all_confirm(ctx: Ctx, staff_id: int, token: str) -> Rendered:
+    ver_s, _, amt_s = token.partition("_")
+    if not (ver_s.isdigit() and amt_s.isdigit()):
+        raise Notice("Устаревшая кнопка подтверждения. Откройте карточку заново.")
+    member, expected_ver, expected_amt = await _get_staff(ctx, staff_id), int(ver_s), int(amt_s)
+    bal = await ctx.uow.staff_ledger.balances(member.id, utc_now())
+    if member.payout_version != expected_ver or bal.available_micros != expected_amt:
+        if bal.available_micros <= 0:
+            return await _card(ctx, member.id, "pay", "⚠️ Сумма изменилась: сейчас к выплате $0.00.")
+        note = "⚠️ Баланс изменился с момента открытия кнопки — подтвердите новую сумму."
+        return pay_confirm_panel(member, bal.available_micros, note=note)
+    await pay_salary(
+        ctx.uow,
+        member.id,
+        expected_amt,
+        "полная выплата",
+        expected_version=expected_ver,
+        expected_available=expected_amt,
     )
+    return await _card(ctx, member.id, "pay", f"✅ Выплата {fmt_usd(expected_amt)} зафиксирована.")
+
+
+async def _confirm_tg(ctx: Ctx, staff_id: int, value: str) -> Rendered:
+    if not value.isdigit():
+        raise Notice("Неверный идентификатор Telegram.")
+    tg_id = int(value)
+    member = await _get_staff(ctx, staff_id)
+    other = await ctx.uow.staff.by_telegram(tg_id)
+    if other is not None and other.id != member.id:
+        raise Notice(f"Этот Telegram уже привязан к сотруднику «{other.name}».")
+    member.telegram_id = tg_id
+    admin_journal.note(ctx.uow, ctx.user_id, "staff_edit", f"{member.name}: tg={tg_id}")
+    return staff_cfg_panel(member, note=f"✅ Привязан Telegram ID {tg_id}.")
 
 
 async def _review_view(ctx: Ctx, data: AdmCb) -> Rendered:
@@ -160,17 +198,23 @@ async def _review_view(ctx: Ctx, data: AdmCb) -> Rendered:
         entry_id = int(data.value) if data.value.isdigit() else 0
         await resolve_review(ctx.uow, entry_id, approve=data.action == "revok")
     member = await _get_staff(ctx, data.item_id)
-    return reviews_panel(
-        member, await ctx.uow.staff_ledger.pending_reviews(member.id), ctx.config.tz
+    total = await ctx.uow.staff_ledger.pending_reviews_count(member.id)
+    pages = page_count(total, REVIEWS_PER_PAGE)
+    page = min(max(data.page, 1), pages)
+    rows = await ctx.uow.staff_ledger.pending_reviews(
+        member.id, limit=REVIEWS_PER_PAGE, offset=(page - 1) * REVIEWS_PER_PAGE
     )
+    return reviews_panel(member, rows, total, page, pages, ctx.config.tz)
 
 
 async def _buyers_view(ctx: Ctx, data: AdmCb) -> Rendered:
     member = await _get_staff(ctx, data.item_id)
     total, buyers = await ctx.uow.staff.recent_buyers(
-        member.id, PER_PAGE, (data.page - 1) * PER_PAGE
+        member.id, BUYERS_PER_PAGE, (data.page - 1) * BUYERS_PER_PAGE
     )
-    return buyers_panel(member, buyers, data.page, page_count(total, PER_PAGE), ctx.config.tz)
+    return buyers_panel(
+        member, buyers, data.page, page_count(total, BUYERS_PER_PAGE), ctx.config.tz
+    )
 
 
 async def _ask_field(ctx: Ctx, data: AdmCb) -> Rendered:
@@ -183,6 +227,10 @@ async def _ask_field(ctx: Ctx, data: AdmCb) -> Rendered:
         stf("cfg", member.id) if data.action in cfg_fields else stf("card", member.id, value="pay")
     )
     return await ask(ctx, kind, f"{member.name}: {prompt}", back, staff_id=member.id)
+
+
+async def _cfg_view(ctx: Ctx, staff_id: int) -> Rendered:
+    return staff_cfg_panel(await _get_staff(ctx, staff_id))
 
 
 async def _handle_action(ctx: Ctx, data: AdmCb) -> Rendered:
@@ -201,16 +249,14 @@ async def _handle_action(ctx: Ctx, data: AdmCb) -> Rendered:
     handlers = {
         "card": lambda: _card(ctx, sid, data.value or "pay"),
         "cfg": lambda: _cfg_view(ctx, sid),
-        "payall": lambda: _pay_all(ctx, sid),
+        "payall": lambda: _pay_all_ask(ctx, sid),
+        "payok": lambda: _pay_all_confirm(ctx, sid, data.value),
+        "tgok": lambda: _confirm_tg(ctx, sid, data.value),
         "csv": lambda: _send_csv(ctx, sid, data.value or "pay"),
         "buyers": lambda: _buyers_view(ctx, data),
     }
     fn = handlers.get(act)
-    return await fn() if fn is not None else await _list(ctx, data.value == "arch")
-
-
-async def _cfg_view(ctx: Ctx, staff_id: int) -> Rendered:
-    return staff_cfg_panel(await _get_staff(ctx, staff_id))
+    return await fn() if fn is not None else await _list(ctx, data.value == "arch", data.page)
 
 
 @section(SECTION)
@@ -244,8 +290,8 @@ async def staff_links_section(ctx: Ctx, data: AdmCb) -> Rendered:
         report = await build_report(
             ctx.uow, staff, period, utc_now(), ctx.config.tz, link_id=link.id
         )
-        return link_card_panel(
-            staff, link, report, period, await bot_username(ctx.bot), ctx.config.webapp_url
-        )
+        site_base = ctx.config.site_url or ctx.config.webapp_url
+        return link_card_panel(staff, link, report, period, await bot_username(ctx.bot), site_base)
     staff = await _get_staff(ctx, data.item_id)
-    return links_list_panel(staff, await ctx.uow.staff.links_of(staff.id))
+    page = paginate(await ctx.uow.staff.links_of(staff.id), data.page, LINKS_PER_PAGE)
+    return links_list_panel(staff, page.items, page=page.number, pages=page.total)

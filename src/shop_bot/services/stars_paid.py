@@ -143,7 +143,7 @@ async def credit_saved(
     """True once the payment has paid its invoice (or was refused for good), by this call or an
     earlier one; the goods are given and the buyer told right here."""
     try:
-        ok, settled = await retrying(uow, partial(settle, uow, payment_id), delays)
+        ok, settled = await retrying(uow, partial(settle, uow, payment_id, config=config), delays)
     except Exception:  # a bug must neither lose the reply nor block the other payments
         logger.exception("Stars payment #%s failed to settle", payment_id)
         await _rollback(uow)

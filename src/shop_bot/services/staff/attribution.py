@@ -9,6 +9,7 @@ from sqlalchemy import delete
 from shop_bot.db.models.staff import StaffLink, StaffMember, UserAttribution
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.staff.accounting import reconcile_game_payouts, review_flag_for
 from shop_bot.services.staff.codes import clean_code
 
 BOT_AGENTS = ("bot", "crawler", "spider", "telegrambot", "whatsapp", "discordbot", "preview")
@@ -16,7 +17,7 @@ MAX_WEB_CLICKS_DAY = 100_000
 
 
 class _VisitDedup:
-    """In-memory per-day dedup of web ?ref= visits so refreshes/bots do not bloat link_clicks."""
+    """In-memory per-day dedup of web ?ref= visits BEFORE touching SQLite."""
 
     def __init__(self) -> None:
         self._day: date | None = None
@@ -41,6 +42,20 @@ _WEB_VISITS = _VisitDedup()
 def _is_crawler(agent: str) -> bool:
     low = agent.lower()
     return not low or any(word in low for word in BOT_AGENTS)
+
+
+def claim_web_visit(
+    raw_code: str, address: str, agent: str, now: datetime | None = None
+) -> tuple[str, str] | None:
+    """Pre-DB dedup + bot filter: returns (clean_code, visitor_hash) if visit should hit DB."""
+    if _is_crawler(agent):
+        return None
+    code = clean_code(raw_code)
+    if not code:
+        return None
+    day = (now or utc_now()).replace(tzinfo=UTC).date()
+    visitor = _WEB_VISITS.take(day, code, address, agent)
+    return (code, visitor) if visitor is not None else None
 
 
 async def _resolve_active(uow: Uow, raw_code: str) -> tuple[StaffLink, StaffMember] | None:
@@ -86,21 +101,24 @@ async def attribute_entry(
 
 
 async def record_web_visit(
-    uow: Uow, raw_code: str, address: str, agent: str, now: datetime | None = None
+    uow: Uow,
+    raw_code: str,
+    address: str,
+    agent: str,
+    now: datetime | None = None,
+    *,
+    claimed: tuple[str, str] | None = None,
 ) -> bool:
     """Logs one deduplicated human visit on /w/?ref=<code>; ignores preview bots and reloads."""
-    if _is_crawler(agent):
+    token = claimed if claimed is not None else claim_web_visit(raw_code, address, agent, now)
+    if token is None:
         return False
-    found = await _resolve_active(uow, raw_code)
+    code, visitor = token
+    found = await _resolve_active(uow, code)
     if found is None:
         return False
     link, _ = found
-    moment = now or utc_now()
-    day = moment.replace(tzinfo=UTC).date()
-    visitor = _WEB_VISITS.take(day, link.code, address, agent)
-    if visitor is None:
-        return False
-    await uow.staff.record_click(link.id, "web", "visit", moment, visitor_hash=visitor)
+    await uow.staff.record_click(link.id, "web", "visit", now or utc_now(), visitor_hash=visitor)
     return True
 
 
@@ -109,8 +127,10 @@ async def merge_guest_attribution(
 ) -> None:
     """Transfers a web guest's attribution ONLY to a freshly created Telegram account.
 
-    If the Telegram account already existed, the guest's attribution is dropped (preventing
-    organic-whale hijacking) and any pre-merge guest sales are flagged for admin review.
+    - Fresh TG account: copies attribution, re-runs self-ref/banned/linked check against TG ID on
+      any unrefunded pre-merge guest sales, and reconciles game payout deductions.
+    - Existing TG account: never hijacks organic attribution, flags only unrefunded pre-merge
+      guest sales as `guest_existing`, and drops guest attribution.
     """
     guest_attr = await uow.staff.attribution(guest_id)
     if guest_attr is None:
@@ -124,6 +144,12 @@ async def merge_guest_attribution(
             guest_attr.attributed_at,
             guest_attr.expires_at,
         )
+        staff = await uow.staff.get(guest_attr.staff_id)
+        if staff is not None:
+            flag = await review_flag_for(uow, staff, user_id)
+            if flag:
+                await uow.staff_ledger.flag_unrefunded_sales(guest_id, flag)
+        await reconcile_game_payouts(uow, guest_attr.staff_id, user_id, f"merge:{guest_id}")
     else:
-        await uow.staff_ledger.flag_guest_sales(guest_id)
+        await uow.staff_ledger.flag_unrefunded_sales(guest_id, "guest_existing")
     await uow.session.execute(delete(UserAttribution).where(UserAttribution.user_id == guest_id))

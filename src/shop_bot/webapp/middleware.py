@@ -37,6 +37,7 @@ SIGNAL_PATHS = frozenset(
 SIGNAL_TTL = 3600.0  # refresh one (user, ip, ua) signal in SQLite at most once an hour
 SIGNAL_CACHE_MAX = 10_000
 _SIGNAL_SEEN: dict[tuple[int, str, str], float] = {}
+_LAUNCH_SEEN: set[tuple[int, str, int]] = set()
 UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
 FAILED = mark("Что-то пошло не так, попробуй ещё раз")
@@ -110,11 +111,23 @@ async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: s
     _SIGNAL_SEEN[key] = now_mono
 
 
+def _claim_launch(who: WebUser) -> bool:
+    if not who.start_param:
+        return False
+    key = (who.id, who.start_param.lower(), who.auth_date)
+    if key in _LAUNCH_SEEN:
+        return False
+    if len(_LAUNCH_SEEN) >= SIGNAL_CACHE_MAX:
+        _LAUNCH_SEEN.clear()
+    _LAUNCH_SEEN.add(key)
+    return True
+
+
 async def _newcomer(uow: Uow, who: WebUser) -> User:
     """The game's first requests come together: each finds no record, and only one can add it."""
     try:
         record, new = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
-        if who.start_param:
+        if who.start_param and _claim_launch(who):
             await attribute_entry(uow, who.id, who.start_param, is_new_user=new, channel="webapp")
         await uow.commit()
     except IntegrityError:
@@ -123,6 +136,12 @@ async def _newcomer(uow: Uow, who: WebUser) -> User:
         if record is None:
             raise
     return record
+
+
+async def _returning_launch(uow: Uow, who: WebUser) -> None:
+    if who.start_param and _claim_launch(who):
+        await attribute_entry(uow, who.id, who.start_param, is_new_user=False, channel="webapp")
+        await uow.commit()
 
 
 @web.middleware
@@ -145,6 +164,8 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
         record = await uow.users.get(web_user.id)
         if record is None:
             record = await _newcomer(uow, web_user)
+        else:
+            await _returning_launch(uow, web_user)
         with using(record.lang or guess(web_user.language_code)):
             if record.blocked or (record.banned and not is_admin):
                 message = t(admins.BLOCKED)

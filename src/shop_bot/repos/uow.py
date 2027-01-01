@@ -40,6 +40,7 @@ from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.site_funnel import SiteFunnelRepo
 from shop_bot.repos.staff import StaffRepo
 from shop_bot.repos.staff_ledger import StaffLedgerRepo
+from shop_bot.repos.staff_reports import StaffReportsRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.stats_daily import DailyRepo
@@ -122,6 +123,10 @@ class Uow:
     @property
     def staff_ledger(self) -> StaffLedgerRepo:
         return StaffLedgerRepo(self.session)
+
+    @property
+    def staff_reports(self) -> StaffReportsRepo:
+        return StaffReportsRepo(self.session)
 
     def after_commit(self, action: Callable[[], None]) -> None:
         """Runs `action` once what this unit of work wrote is committed and visible to others."""

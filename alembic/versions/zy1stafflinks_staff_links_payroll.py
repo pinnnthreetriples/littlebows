@@ -12,6 +12,13 @@ TRIGGER = (
     "CREATE TRIGGER staff_ledger_never_deleted BEFORE DELETE ON staff_ledger BEGIN"
     " SELECT RAISE(ABORT, 'staff_ledger are never deleted'); END"
 )
+IMMUTABLE_TRIGGER = (
+    "CREATE TRIGGER staff_ledger_immutable BEFORE UPDATE OF "
+    "staff_id, link_id, buyer_id, event_type, idempotency_key, invoice_id, payout_id, "
+    "parent_entry_id, goods_kind, method, gross_stars, gross_cents, fee_bps, rate_bps, "
+    "stars_rate_micros, net_usd_micros, commission_usd_micros ON staff_ledger BEGIN"
+    " SELECT RAISE(ABORT, 'staff_ledger financial columns are immutable'); END"
+)
 
 
 def _create_staff_tables() -> None:
@@ -118,6 +125,7 @@ def _create_ledger_table() -> None:
     op.create_index("ix_staff_ledger_staff_hold", "staff_ledger", ["staff_id", "hold_until"])
     op.create_index("ix_staff_ledger_buyer_kind", "staff_ledger", ["buyer_id", "event_type"])
     op.execute(TRIGGER)
+    op.execute(IMMUTABLE_TRIGGER)
 
 
 def upgrade() -> None:
@@ -127,6 +135,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS staff_ledger_immutable")
     op.execute("DROP TRIGGER IF EXISTS staff_ledger_never_deleted")
     op.drop_table("staff_ledger")
     op.drop_table("link_clicks")

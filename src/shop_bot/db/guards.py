@@ -24,6 +24,25 @@ NEVER_DELETED = (
     "try_key_moves",
     "staff_ledger",
 )
+STAFF_LEDGER_IMMUTABLE = (
+    "staff_id",
+    "link_id",
+    "buyer_id",
+    "event_type",
+    "idempotency_key",
+    "invoice_id",
+    "payout_id",
+    "parent_entry_id",
+    "goods_kind",
+    "method",
+    "gross_stars",
+    "gross_cents",
+    "fee_bps",
+    "rate_bps",
+    "stars_rate_micros",
+    "net_usd_micros",
+    "commission_usd_micros",
+)
 # Only the balance columns: any other change of a row works, even of one that is wrong already.
 _WRITES = {"insert": "INSERT", "update": f"UPDATE OF {', '.join(BALANCES)}"}
 _BELOW_ZERO = " OR ".join(f"NEW.{column} < 0" for column in BALANCES)
@@ -49,7 +68,15 @@ def _triggers() -> list[tuple[str, str]]:
         )
         for table in NEVER_DELETED
     ]
-    return balances + money
+    immutable = [
+        (
+            "staff_ledger",
+            f"CREATE TRIGGER staff_ledger_immutable BEFORE UPDATE OF {', '.join(STAFF_LEDGER_IMMUTABLE)}"
+            " ON staff_ledger BEGIN"
+            " SELECT RAISE(ABORT, 'staff_ledger financial columns are immutable'); END",
+        )
+    ]
+    return balances + money + immutable
 
 
 # Keep the reporting triggers in sync with zv1finance. Install after both tables exist.

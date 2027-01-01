@@ -164,7 +164,7 @@ async def test_csv_export_formula_safety_and_buyer_anonymization(uow: Uow) -> No
     uow.add(inv)
     await uow.flush()
     await record_sale(uow, inv, now=T0)
-    entries = await uow.staff_ledger.entries(staff.id)
+    entries = await uow.staff_reports.entries_for_csv(staff.id)
     report = await build_report(uow, staff, "all", T0, TZ)
     assert report.money.sales_count == 1 and report.by_goods["video"][1] == 650_000
     salt = TEST_TOKEN

@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from shop_bot.db.models.staff import StaffLedger, StaffMember
+from shop_bot.db.models.staff import StaffMember
 from shop_bot.repos.staff import TrafficCounts
-from shop_bot.repos.staff_ledger import Balances, PeriodMoney
+from shop_bot.repos.staff_ledger import Balances
+from shop_bot.repos.staff_reports import CsvRowData, PeriodMoney
 from shop_bot.repos.uow import Uow
 from shop_bot.services.staff.accounting import USD_MICROS
 
@@ -36,6 +37,40 @@ FLAG_LABELS = {
     "guest_existing": "старый клиент с сайта",
 }
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+OWNER_CSV_HEADER = (
+    "ID записи",
+    "Дата",
+    "Тип",
+    "Ссылка",
+    "Клиент (канон.)",
+    "Исходный buyer_id",
+    "Счёт ID",
+    "Вывод ID",
+    "Родитель ID",
+    "Товар",
+    "Метод",
+    "Stars",
+    "Crypto USD",
+    "Курс ⭐ (микро-$)",
+    "Комиссия bps",
+    "Чистая USD",
+    "Ставка %",
+    "Начислено USD",
+    "Статус",
+    "Комментарий",
+)
+STAFF_CSV_HEADER = (
+    "Дата",
+    "Тип",
+    "Ссылка",
+    "Клиент",
+    "Товар",
+    "Метод",
+    "Чистая USD",
+    "Ставка %",
+    "Начислено USD",
+    "Статус",
+)
 
 
 @dataclass(frozen=True)
@@ -52,6 +87,13 @@ def fmt_usd(micros: int, *, signed: bool = False) -> str:
     sign = "-" if micros < 0 else ("+" if signed and micros > 0 else "")
     cents = (abs(micros) + 5_000) // 10_000
     return f"{sign}${cents // 100}.{cents % 100:02d}"
+
+
+def fmt_usd_exact(micros: int) -> str:
+    """Exact 6-decimal USD string using pure integer arithmetic (zero float drift)."""
+    sign = "-" if micros < 0 else ""
+    val = abs(micros)
+    return f"{sign}{val // USD_MICROS}.{val % USD_MICROS:06d}"
 
 
 def fmt_bps(bps: int) -> str:
@@ -108,10 +150,10 @@ async def build_report(
     since = await period_since(uow, staff.id, period, now, tz)
     balances = await uow.staff_ledger.balances(staff.id, now)
     traffic = await uow.staff.traffic_counts(staff_id=staff.id, link_id=link_id, since=since)
-    money = await uow.staff_ledger.period_money(staff_id=staff.id, link_id=link_id, since=since)
-    by_goods = await uow.staff_ledger.by_goods(staff.id, link_id=link_id, since=since)
-    reviews = await uow.staff_ledger.pending_reviews(staff.id, limit=50)
-    return StaffReport(staff, balances, traffic, money, by_goods, len(reviews))
+    money = await uow.staff_reports.period_money(staff_id=staff.id, link_id=link_id, since=since)
+    by_goods = await uow.staff_reports.by_goods(staff.id, link_id=link_id, since=since)
+    reviews = await uow.staff_ledger.pending_reviews_count(staff.id)
+    return StaffReport(staff, balances, traffic, money, by_goods, reviews)
 
 
 def safe_cell(value: object) -> str:
@@ -121,75 +163,72 @@ def safe_cell(value: object) -> str:
 
 
 def buyer_alias(secret: str, staff_id: int, buyer_id: int | None) -> str:
-    """Per-employee pseudonymous buyer tag so staff see repeat purchases without TG IDs."""
+    """12-hex (48-bit) per-employee pseudonym so staff see repeat buyers with negligible collision."""
     if buyer_id is None:
         return ""
     msg = f"buyer:{staff_id}:{buyer_id}".encode()
-    digest = hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:6]
+    digest = hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:12]
     return f"client_{digest}"
 
 
-def _status_of(entry: StaffLedger, now: datetime) -> str:
-    if entry.review_flag and not entry.review_state:
-        return f"review:{entry.review_flag}"
-    if entry.review_state == "rejected":
+def entry_status_label(row: CsvRowData, now: datetime, *, detailed: bool) -> str:
+    if row.review_flag and not row.review_state:
+        return f"review:{row.review_flag}" if detailed else "review"
+    if row.review_state == "rejected":
         return "rejected"
-    if entry.hold_until is not None and entry.hold_until > now:
-        return f"hold_until:{entry.hold_until:%Y-%m-%d}"
+    if row.hold_until is not None and row.hold_until > now:
+        return f"hold_until:{row.hold_until:%Y-%m-%d}"
     return "available"
 
 
-CSV_HEADER = (
-    "Дата",
-    "Тип",
-    "Ссылка",
-    "Клиент",
-    "Товар",
-    "Метод",
-    "Stars",
-    "Crypto USD",
-    "Чистая USD",
-    "Ставка %",
-    "Начислено USD",
-    "Статус",
-    "Комментарий",
-)
-
-
-def _csv_row(
-    row: StaffLedger,
-    links: dict[int, str],
-    now: datetime,
-    tz: ZoneInfo,
-    *,
-    reveal_buyers: bool,
-    secret: str,
-) -> list[object]:
+def _owner_row(row: CsvRowData, links: dict[int, str], now: datetime, tz: ZoneInfo) -> list[object]:
     at = row.created_at.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d %H:%M")
-    buyer = (
-        str(row.buyer_id or "")
-        if reveal_buyers
-        else buyer_alias(secret, row.staff_id, row.buyer_id)
-    )
     return [
+        row.id,
         at,
         EVENT_LABELS.get(row.event_type, row.event_type),
         safe_cell(links.get(row.link_id or 0, "")),
-        safe_cell(buyer),
+        row.canonical_buyer_id or "",
+        row.buyer_id or "",
+        row.invoice_id or "",
+        row.payout_id or "",
+        row.parent_entry_id or "",
         row.goods_kind,
         row.method,
         row.gross_stars,
-        f"{row.gross_cents / 100:.2f}" if row.gross_cents else "",
-        f"{row.net_usd_micros / USD_MICROS:.4f}",
+        f"{row.gross_cents // 100}.{row.gross_cents % 100:02d}" if row.gross_cents else "",
+        row.stars_rate_micros or "",
+        row.fee_bps or "",
+        fmt_usd_exact(row.net_usd_micros),
         fmt_bps(row.rate_bps) if row.rate_bps else "",
-        f"{row.commission_usd_micros / USD_MICROS:.4f}",
-        _status_of(row, now),
+        fmt_usd_exact(row.commission_usd_micros),
+        entry_status_label(row, now, detailed=True),
         safe_cell(row.note),
     ]
 
 
+def _staff_row(
+    row: CsvRowData, links: dict[int, str], now: datetime, tz: ZoneInfo, secret: str
+) -> list[object]:
+    """Allowlisted employee CSV row: hides owner notes, internal IDs, and antifraud reason codes."""
+    at = row.created_at.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d %H:%M")
+    alias = buyer_alias(secret, row.staff_id, row.canonical_buyer_id)
+    return [
+        at,
+        EVENT_LABELS.get(row.event_type, row.event_type),
+        safe_cell(links.get(row.link_id or 0, "")),
+        safe_cell(alias),
+        row.goods_kind,
+        row.method,
+        fmt_usd_exact(row.net_usd_micros),
+        fmt_bps(row.rate_bps) if row.rate_bps else "",
+        fmt_usd_exact(row.commission_usd_micros),
+        entry_status_label(row, now, detailed=False),
+    ]
+
+
 def build_csv(
-    entries: list[StaffLedger],
+    entries: list[CsvRowData],
     links: dict[int, str],
     now: datetime,
     tz: ZoneInfo,
@@ -197,10 +236,15 @@ def build_csv(
     reveal_buyers: bool,
     secret: str,
 ) -> bytes:
-    """Builds a UTF-8-with-BOM CSV statement safe to open directly in Russian Excel."""
+    """Builds a UTF-8-with-BOM CSV statement safe for Russian Excel (run off event loop)."""
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";")
-    writer.writerow(CSV_HEADER)
+    writer.writerow(OWNER_CSV_HEADER if reveal_buyers else STAFF_CSV_HEADER)
     for row in entries:
-        writer.writerow(_csv_row(row, links, now, tz, reveal_buyers=reveal_buyers, secret=secret))
+        out = (
+            _owner_row(row, links, now, tz)
+            if reveal_buyers
+            else _staff_row(row, links, now, tz, secret)
+        )
+        writer.writerow(out)
     return ("\ufeff" + buf.getvalue()).encode("utf-8")

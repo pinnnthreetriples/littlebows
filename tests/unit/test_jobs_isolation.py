@@ -215,7 +215,7 @@ async def test_an_invoice_whose_poll_fails_stops_no_other(
     good = await invoice(sessionmaker, OWNER + 1, method="cryptobot", count=1)
     asked: list[int] = []
 
-    async def check(uow: Uow, _client: object, inv) -> None:
+    async def check(uow: Uow, _client: object, inv, **_kwargs: object) -> None:
         asked.append(inv.id)
         if inv.id == bad:
             await uow.invoices.expire(inv.id)  # a write left behind: rolled back

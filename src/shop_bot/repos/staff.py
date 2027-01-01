@@ -3,13 +3,15 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.antifraud import LinkedMember
+from shop_bot.db.models.antifraud import LinkedGroup, LinkedMember
 from shop_bot.db.models.shop import User
-from shop_bot.db.models.staff import LinkClick, StaffLink, StaffMember, UserAttribution
+from shop_bot.db.models.staff import LinkClick, StaffLedger, StaffLink, StaffMember, UserAttribution
+from shop_bot.db.models.web_chat import WebGuest
+from shop_bot.repos.linked import DIFFERENT
 
 
 @dataclass(frozen=True)
@@ -18,6 +20,7 @@ class TrafficCounts:
     clicks_returning: int = 0
     web_visits: int = 0
     attributed: int = 0
+    cohort_buyers: int = 0
     blocked: int = 0
     banned: int = 0
     linked: int = 0
@@ -33,6 +36,32 @@ class AttributedBuyer:
     attributed_at: datetime
     blocked: bool
     banned: bool
+
+
+def _linked_exists():
+    return exists(
+        select(1)
+        .select_from(LinkedMember)
+        .join(LinkedGroup, LinkedGroup.id == LinkedMember.group_id)
+        .where(
+            LinkedMember.user_id == UserAttribution.user_id,
+            LinkedGroup.verdict != DIFFERENT,
+        )
+    )
+
+
+def _canon_sale_exists():
+    return exists(
+        select(1)
+        .select_from(StaffLedger)
+        .outerjoin(WebGuest, WebGuest.id == StaffLedger.buyer_id)
+        .where(
+            StaffLedger.staff_id == UserAttribution.staff_id,
+            StaffLedger.event_type == "sale",
+            StaffLedger.review_state != "rejected",
+            func.coalesce(WebGuest.merged_into, StaffLedger.buyer_id) == UserAttribution.user_id,
+        )
+    )
 
 
 class StaffRepo:
@@ -147,6 +176,23 @@ class StaffRepo:
             )
         )
 
+    async def buyer_family_ids(self, user_id: int) -> tuple[int, list[int]]:
+        """Returns (canonical_id, all_ids) linking a TG user with any web guests merged into it."""
+        guest_row = await self.session.get(WebGuest, user_id)
+        canonical = (
+            int(guest_row.merged_into)
+            if guest_row is not None and guest_row.merged_into is not None
+            else user_id
+        )
+        merged = list(
+            (
+                await self.session.scalars(
+                    select(WebGuest.id).where(WebGuest.merged_into == canonical)
+                )
+            ).all()
+        )
+        return canonical, sorted({canonical, user_id, *(int(g) for g in merged)})
+
     async def traffic_counts(
         self,
         *,
@@ -158,8 +204,16 @@ class StaffRepo:
         click_q = select(LinkClick.kind, func.count()).join(
             StaffLink, StaffLink.id == LinkClick.link_id
         )
-        attr_q = select(UserAttribution.user_id, User.blocked, User.banned).join(
-            User, User.id == UserAttribution.user_id
+        attr_q = (
+            select(
+                func.count(),
+                func.coalesce(func.sum(case((_canon_sale_exists(), 1), else_=0)), 0),
+                func.coalesce(func.sum(case((User.blocked.is_(True), 1), else_=0)), 0),
+                func.coalesce(func.sum(case((User.banned.is_(True), 1), else_=0)), 0),
+                func.coalesce(func.sum(case((_linked_exists(), 1), else_=0)), 0),
+            )
+            .select_from(UserAttribution)
+            .join(User, User.id == UserAttribution.user_id)
         )
         if staff_id is not None:
             click_q = click_q.where(StaffLink.staff_id == staff_id)
@@ -177,22 +231,16 @@ class StaffRepo:
             k: int(n)
             for k, n in (await self.session.execute(click_q.group_by(LinkClick.kind))).all()
         }
-        users = (await self.session.execute(attr_q)).all()
-        uids = [int(r[0]) for r in users]
-        linked_cnt = 0
-        if uids:
-            linked_q = select(func.count(func.distinct(LinkedMember.user_id))).where(
-                LinkedMember.user_id.in_(uids)
-            )
-            linked_cnt = int(await self.session.scalar(linked_q) or 0)
+        row = (await self.session.execute(attr_q)).one()
         return TrafficCounts(
             clicks_new=clicks.get("new", 0),
             clicks_returning=clicks.get("returning", 0),
             web_visits=clicks.get("visit", 0),
-            attributed=len(users),
-            blocked=sum(1 for r in users if r[1]),
-            banned=sum(1 for r in users if r[2]),
-            linked=linked_cnt,
+            attributed=int(row[0] or 0),
+            cohort_buyers=int(row[1] or 0),
+            blocked=int(row[2] or 0),
+            banned=int(row[3] or 0),
+            linked=int(row[4] or 0),
         )
 
     async def recent_buyers(
@@ -225,7 +273,9 @@ class StaffRepo:
         )
         rows = (
             await self.session.execute(
-                base.order_by(UserAttribution.attributed_at.desc()).limit(limit).offset(offset)
+                base.order_by(UserAttribution.attributed_at.desc(), UserAttribution.user_id.desc())
+                .limit(limit)
+                .offset(offset)
             )
         ).all()
         return total, [

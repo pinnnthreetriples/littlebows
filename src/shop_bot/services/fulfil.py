@@ -41,7 +41,9 @@ _alerted: set[int] = set()
 _telling: set[int] = set()  # invoices whose buyer is being told right now
 
 
-async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> bool:
+async def mark_paid(
+    uow: Uow, invoice_id: int, charge_id: str | None = None, *, config: Settings | None = None
+) -> bool:
     """unpaid -> paid in one statement: True for exactly one caller. The caller commits."""
     values: dict[str, object] = {"status": "paid", "paid_at": utc_now()}
     if charge_id:
@@ -50,19 +52,16 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
         return False
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
-        await payment_effects(uow, invoice)  # money that came is honoured, even past a code's limit
+        await payment_effects(uow, invoice, config=config)  # money is honoured past code's limit
     return True
 
 
-async def payment_effects(uow: Uow, invoice: Invoice) -> bool:
-    """What must happen at the moment an invoice is paid, whatever paid it: the beginner's set is
-    fixed as the owner offers it now, and the promo code is used. False when the code ran out
-    meanwhile. A failure is raised, so the payment is rolled back with it and tried again. The
-    caller commits."""
+async def payment_effects(uow: Uow, invoice: Invoice, *, config: Settings | None = None) -> bool:
+    """What must happen when an invoice is paid: freeze starter set, consume promo, record sale."""
     if invoice.kind == "video":
         await uow.video_starter.freeze(invoice.user_id)
     ok = await consume(uow, invoice, utc_now())
-    await record_sale(uow, invoice)
+    await record_sale(uow, invoice, config=config)
     return ok
 
 
@@ -252,7 +251,13 @@ async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
     await _each(uow, untold, partial(announce, uow, bot))
 
 
-async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> str | None:
+async def check_crypto(
+    uow: Uow,
+    client: CryptoProvider,
+    invoice: Invoice,
+    *,
+    config: Settings | None = None,
+) -> str | None:
     """Asks the provider about an unpaid invoice. "paid" when this call took the payment,
     "expired" when the provider says the invoice is dead, "unknown" when the provider has no such
     invoice (an empty answer: deleted, or a glitch), None while it is active and unpaid;
@@ -261,7 +266,7 @@ async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> st
     status = await client.get_status(invoice.external_id or "")
     if status == "paid":
         # The invoice is priced in USD, so the provider only marks it paid for the full amount.
-        claimed = await mark_paid(uow, invoice_id)
+        claimed = await mark_paid(uow, invoice_id, config=config)
         buyer = await uow.users.get(invoice.user_id) if claimed else None
         # Stars are refused before they are taken, crypto cannot be
         if buyer is not None and buyer.banned:

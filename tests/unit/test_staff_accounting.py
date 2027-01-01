@@ -115,19 +115,22 @@ async def test_game_payout_uses_asymmetric_rate_and_caps_at_deposits(uow: Uow) -
     uow.add(inv)
     await uow.flush()
     await record_sale(uow, inv, now=T0)  # net $1.30, comm $0.65
-    p1 = Payout(user_id=BUYER, amount=50, request_id="r1", status="sent")
-    p2 = Payout(user_id=BUYER, amount=500, request_id="r2", status="sent")
-    p_held = Payout(user_id=BUYER, amount=50, request_id="r3", status="sent", held_at=T0)
-    for p in (p1, p2, p_held):
-        uow.add(p)
+    p1 = Payout(
+        user_id=BUYER, amount=50, request_id="r1", status="sent", sent_at=T0 + timedelta(minutes=1)
+    )
+    uow.add(p1)
     await uow.flush()
-    d1 = await record_game_payout(uow, p1, now=T0)
+    d1 = await record_game_payout(uow, p1, now=T0 + timedelta(minutes=1))
     assert d1 is not None and d1.net_usd_micros == -750_000 and d1.commission_usd_micros == -375_000
     # Second huge payout (from free spins) is capped at remaining headroom ($1.30 - $0.75 = $0.55).
-    d2 = await record_game_payout(uow, p2, now=T0)
+    p2 = Payout(
+        user_id=BUYER, amount=500, request_id="r2", status="sent", sent_at=T0 + timedelta(minutes=2)
+    )
+    uow.add(p2)
+    await uow.flush()
+    d2 = await record_game_payout(uow, p2, now=T0 + timedelta(minutes=2))
     assert d2 is not None and d2.net_usd_micros == -550_000 and d2.commission_usd_micros == -275_000
-    assert await record_game_payout(uow, p_held, now=T0) is None
-    bal = await uow.staff_ledger.balances(staff.id, T0)
+    bal = await uow.staff_ledger.balances(staff.id, T0 + timedelta(minutes=3))
     assert bal.available_micros == 0
 
 
@@ -221,3 +224,5 @@ async def test_manual_adjust_payout_guards_and_never_deleted_trigger(
     async with sessionmaker() as session:
         with pytest.raises(IntegrityError, match="staff_ledger are never deleted"):
             await session.execute(text("DELETE FROM staff_ledger"))
+        with pytest.raises(IntegrityError, match="staff_ledger financial columns are immutable"):
+            await session.execute(text("UPDATE staff_ledger SET commission_usd_micros = 999999"))

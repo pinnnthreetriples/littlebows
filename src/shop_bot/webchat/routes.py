@@ -17,7 +17,7 @@ from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.staff.attribution import record_web_visit
+from shop_bot.services.staff.attribution import claim_web_visit, record_web_visit
 from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import site_gate
@@ -138,10 +138,10 @@ async def hello(request: web.Request) -> web.Response:
     addr = address(request)
     await site_visits.opened(request.app[MAKER], addr, agent, request.app[CONFIG].tz)
     ref = request.query.get("ref", "").strip()[:32]
-    if ref:
+    if ref and (claimed := claim_web_visit(ref, addr, agent)) is not None:
         async with request.app[MAKER]() as session:
             uow = Uow(session)
-            if await record_web_visit(uow, ref, addr, agent):
+            if await record_web_visit(uow, ref, addr, agent, claimed=claimed):
                 await uow.commit()
     return web.json_response(await page.greeting(request.app))
 

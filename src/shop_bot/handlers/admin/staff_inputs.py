@@ -4,13 +4,17 @@ from typing import Any
 
 from aiogram.types import Message, MessageOriginUser
 
-from shop_bot.handlers.admin.common import on_input
-from shop_bot.handlers.admin.staff import _card, _fx_panel, _get_staff
-from shop_bot.handlers.admin.staff_view import links_list_panel, staff_cfg_panel
+from shop_bot.handlers.admin.common import on_input, panel
+from shop_bot.handlers.admin.staff import LINKS_PER_PAGE, _card, _fx_panel, _get_staff
+from shop_bot.handlers.admin.staff_subview import links_list_panel
+from shop_bot.handlers.admin.staff_view import staff_cfg_panel, stf
 from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
+from shop_bot.keyboards.builder import cb
 from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
+from shop_bot.services.identity import GUEST_MIN
+from shop_bot.services.pagination import paginate
 from shop_bot.services.staff.codes import validate_code
 from shop_bot.services.staff.payouts import manual_adjust, pay_salary
 from shop_bot.services.staff.reports import fmt_usd, parse_pct_bps, parse_usd_micros
@@ -99,32 +103,69 @@ async def on_window(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None
     await show(message, staff_cfg_panel(member, note="✅ Окно атрибуции обновлено."), ctx)
 
 
+async def _resolve_tg_target(ctx: Ctx, message: Message) -> tuple[int, str]:
+    raw = (message.text or "").strip()
+    origin = message.forward_origin
+    if isinstance(origin, MessageOriginUser):
+        u = origin.sender_user
+        tg_id = u.id
+        desc = f"{u.first_name or '—'}" + (f" (@{u.username})" if u.username else "")
+    elif raw.isdigit():
+        tg_id = int(raw)
+        if not 0 < tg_id < GUEST_MIN:
+            raise Notice("Неверный диапазон Telegram ID (гостевые и нулевые ID запрещены).")
+        user = await ctx.uow.users.get(tg_id)
+        desc = (
+            f"{user.first_name or '—'}" + (f" (@{user.username})" if user.username else "")
+            if user is not None
+            else "ещё не запускал бота"
+        )
+    else:
+        matches = await ctx.uow.users.find_by_username(raw)
+        if not matches:
+            raise Notice(
+                "Пользователь не найден. Пришлите числовой Telegram ID или перешлите сообщение."
+            )
+        if len(matches) > 1:
+            ids = ", ".join(str(u.id) for u in matches[:5])
+            raise Notice(
+                f"Найдено несколько аккаунтов с этим @тегом (ID: {ids}). "
+                "Привязка по @тегу отменена — пришлите точный числовой Telegram ID."
+            )
+        user = matches[0]
+        tg_id = user.id
+        desc = f"{user.first_name or '—'}" + (f" (@{user.username})" if user.username else "")
+    if not 0 < tg_id < GUEST_MIN:
+        raise Notice("Неверный диапазон Telegram ID.")
+    return tg_id, desc
+
+
 @on_input("staff_tg")
 async def on_tg(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     member = await _get_staff(ctx, int(payload["staff_id"]))
-    raw = (message.text or "").strip()
-    if raw == "0":
+    if (message.text or "").strip() == "0":
         member.telegram_id = None
-    else:
-        origin = message.forward_origin
-        if isinstance(origin, MessageOriginUser):
-            tg_id = origin.sender_user.id
-        elif raw.isdigit():
-            tg_id = int(raw)
-        else:
-            found = await ctx.uow.users.find(raw)
-            if found is None:
-                raise Notice("Пользователь не найден. Пришлите числовой Telegram ID или @тег.")
-            tg_id = found.id
-        other = await ctx.uow.staff.by_telegram(tg_id)
-        if other is not None and other.id != member.id:
-            raise Notice(f"Этот Telegram уже привязан к сотруднику «{other.name}».")
-        member.telegram_id = tg_id
-    admin_journal.note(
-        ctx.uow, ctx.user_id, "staff_edit", f"{member.name}: tg={member.telegram_id}"
-    )
+        admin_journal.note(ctx.uow, ctx.user_id, "staff_edit", f"{member.name}: tg=None")
+        await finish_input(ctx)
+        await show(message, staff_cfg_panel(member, note="✅ Telegram отвязан."), ctx)
+        return
+    tg_id, desc = await _resolve_tg_target(ctx, message)
+    other = await ctx.uow.staff.by_telegram(tg_id)
+    if other is not None and other.id != member.id:
+        raise Notice(f"Этот Telegram уже привязан к сотруднику «{other.name}».")
     await finish_input(ctx)
-    await show(message, staff_cfg_panel(member, note="✅ Telegram ID сохранён."), ctx)
+    text = (
+        f"👤 Подтвердите привязку кабинета /staff\n\n"
+        f"Сотрудник: {member.name}\n"
+        f"Telegram ID: {tg_id}\n"
+        f"Профиль в базе: {desc}\n\n"
+        "После подтверждения этот аккаунт сможет видеть статистику и ссылки сотрудника."
+    )
+    rows = [
+        [cb(f"✅ Привязать ID {tg_id}", stf("tgok", member.id, value=str(tg_id)), "success")],
+        [cb("⬅️ Отмена", stf("cfg", member.id))],
+    ]
+    await show(message, panel(text, rows), ctx)
 
 
 @on_input("staff_link_add")
@@ -137,7 +178,10 @@ async def on_link_add(message: Message, ctx: Ctx, payload: dict[str, Any]) -> No
     await ctx.uow.staff.create_link(member.id, code, title.strip())
     admin_journal.note(ctx.uow, ctx.user_id, "staff_link", f"{member.name}: +{code}")
     await finish_input(ctx)
-    await show(message, links_list_panel(member, await ctx.uow.staff.links_of(member.id)), ctx)
+    page = paginate(await ctx.uow.staff.links_of(member.id), 1, LINKS_PER_PAGE)
+    await show(
+        message, links_list_panel(member, page.items, page=page.number, pages=page.total), ctx
+    )
 
 
 @on_input("staff_payout")

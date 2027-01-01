@@ -1,12 +1,14 @@
-"""Single write door and query repository for the append-only `staff_ledger` table."""
+"""Single write door and core ledger queries for the append-only `staff_ledger` table."""
 
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import ColumnElement, case, exists, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from shop_bot.db.models.room import Payout
 from shop_bot.db.models.staff import StaffLedger
 
 GAME_GOODS = ("game_tries", "game_stars")
@@ -46,16 +48,19 @@ class Balances:
     paid_out_micros: int = 0
 
 
-@dataclass(frozen=True)
-class PeriodMoney:
-    sales_count: int = 0
-    buyers_count: int = 0
-    gross_stars: int = 0
-    gross_cents: int = 0
-    net_usd_micros: int = 0
-    refund_usd_micros: int = 0
-    payout_deduct_micros: int = 0
-    commission_micros: int = 0
+def _balance_cols(now: datetime) -> tuple[ColumnElement[int], ...]:
+    cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
+    flagged_cond = (StaffLedger.review_flag != "") & (StaffLedger.review_state == "")
+    in_hold = cleared & StaffLedger.hold_until.is_not(None) & (StaffLedger.hold_until > now)
+    avail = cleared & or_(StaffLedger.hold_until.is_(None), StaffLedger.hold_until <= now)
+    paid = StaffLedger.event_type == "salary_payout"
+    amt = StaffLedger.commission_usd_micros
+    return (
+        func.coalesce(func.sum(case((avail, amt), else_=0)), 0),
+        func.coalesce(func.sum(case((in_hold, amt), else_=0)), 0),
+        func.coalesce(func.sum(case((flagged_cond, amt), else_=0)), 0),
+        func.coalesce(func.sum(case((paid, -amt), else_=0)), 0),
+    )
 
 
 class StaffLedgerRepo:
@@ -63,7 +68,7 @@ class StaffLedgerRepo:
         self.session = session
 
     async def append(self, spec: LedgerSpec) -> StaffLedger | None:
-        """Idempotently appends one immutable ledger row; None if `idempotency_key` already exists."""
+        """Idempotently appends one immutable ledger row; None if `idempotency_key` exists."""
         stmt = (
             sqlite_insert(StaffLedger)
             .values(
@@ -106,13 +111,15 @@ class StaffLedgerRepo:
         )
 
     async def sale_for_invoice(self, invoice_id: int) -> StaffLedger | None:
-        stmt = select(StaffLedger).where(
-            StaffLedger.invoice_id == invoice_id, StaffLedger.event_type == "sale"
+        stmt = (
+            select(StaffLedger)
+            .where(StaffLedger.invoice_id == invoice_id, StaffLedger.event_type == "sale")
+            .execution_options(populate_existing=True)
         )
         return await self.session.scalar(stmt)
 
     async def mark_review_state(self, entry_id: int, state: str) -> bool:
-        """Transitions a flagged entry from pending review (`''`) to `'approved'` or `'rejected'`."""
+        """Transitions a flagged entry from pending review (`''`) to `'approved'`/`'rejected'`."""
         result = await self.session.execute(
             update(StaffLedger)
             .where(
@@ -121,39 +128,46 @@ class StaffLedgerRepo:
                 StaffLedger.review_state == "",
             )
             .values(review_state=state)
-            .execution_options(synchronize_session=False)
+            .execution_options(synchronize_session="fetch")
         )
         return getattr(result, "rowcount", 0) == 1
 
-    async def flag_guest_sales(self, guest_id: int) -> int:
-        """Flags pre-merge guest sales for review when the guest merges into an existing TG user."""
+    async def flag_unrefunded_sales(self, buyer_id: int, flag: str) -> int:
+        """Flags unrefunded clean sales of `buyer_id` for review without touching refunded pairs."""
+        child = aliased(StaffLedger)
+        has_refund = exists(
+            select(1).where(child.parent_entry_id == StaffLedger.id, child.event_type == "refund")
+        )
         result = await self.session.execute(
             update(StaffLedger)
             .where(
-                StaffLedger.buyer_id == guest_id,
+                StaffLedger.buyer_id == buyer_id,
                 StaffLedger.event_type == "sale",
                 StaffLedger.review_flag == "",
+                ~has_refund,
             )
-            .values(review_flag="guest_existing")
-            .execution_options(synchronize_session=False)
+            .values(review_flag=flag)
+            .execution_options(synchronize_session="fetch")
         )
         return int(getattr(result, "rowcount", 0) or 0)
 
     async def balances(self, staff_id: int, now: datetime) -> Balances:
-        cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
-        flagged_cond = (StaffLedger.review_flag != "") & (StaffLedger.review_state == "")
-        in_hold = cleared & StaffLedger.hold_until.is_not(None) & (StaffLedger.hold_until > now)
-        avail = cleared & or_(StaffLedger.hold_until.is_(None), StaffLedger.hold_until <= now)
-        paid = StaffLedger.event_type == "salary_payout"
-        amt = StaffLedger.commission_usd_micros
-        stmt = select(
-            func.coalesce(func.sum(case((avail, amt), else_=0)), 0),
-            func.coalesce(func.sum(case((in_hold, amt), else_=0)), 0),
-            func.coalesce(func.sum(case((flagged_cond, amt), else_=0)), 0),
-            func.coalesce(func.sum(case((paid, -amt), else_=0)), 0),
-        ).where(StaffLedger.staff_id == staff_id)
+        stmt = select(*_balance_cols(now)).where(StaffLedger.staff_id == staff_id)
         row = (await self.session.execute(stmt)).one()
         return Balances(int(row[0]), int(row[1]), int(row[2]), int(row[3]))
+
+    async def balances_by_staff(self, staff_ids: list[int], now: datetime) -> dict[int, Balances]:
+        if not staff_ids:
+            return {}
+        stmt = (
+            select(StaffLedger.staff_id, *_balance_cols(now))
+            .where(StaffLedger.staff_id.in_(staff_ids))
+            .group_by(StaffLedger.staff_id)
+        )
+        return {
+            int(r[0]): Balances(int(r[1]), int(r[2]), int(r[3]), int(r[4]))
+            for r in (await self.session.execute(stmt)).all()
+        }
 
     async def last_payout_at(self, staff_id: int) -> datetime | None:
         stmt = select(func.max(StaffLedger.created_at)).where(
@@ -161,97 +175,74 @@ class StaffLedgerRepo:
         )
         return await self.session.scalar(stmt)
 
-    async def buyer_game_headroom(self, staff_id: int, buyer_id: int) -> tuple[int, int]:
-        """(remaining net game deposit usd_micros, remaining game commission usd_micros) for cap."""
+    async def cleared_game_deposits(
+        self, staff_id: int, buyer_ids: list[int]
+    ) -> list[tuple[datetime, int, int, datetime | None]]:
+        """Chronological cleared unrefunded game sales: (created_at, net, comm, hold_until)."""
+        child = aliased(StaffLedger)
+        has_refund = exists(
+            select(1).where(child.parent_entry_id == StaffLedger.id, child.event_type == "refund")
+        )
         cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
-        is_game = StaffLedger.goods_kind.in_(GAME_GOODS) | (
-            StaffLedger.event_type == "payout_deduct"
+        stmt = (
+            select(
+                StaffLedger.created_at,
+                StaffLedger.net_usd_micros,
+                StaffLedger.commission_usd_micros,
+                StaffLedger.hold_until,
+            )
+            .where(
+                StaffLedger.staff_id == staff_id,
+                StaffLedger.buyer_id.in_(buyer_ids),
+                StaffLedger.event_type == "sale",
+                StaffLedger.goods_kind.in_(GAME_GOODS),
+                cleared,
+                ~has_refund,
+            )
+            .order_by(StaffLedger.created_at.asc(), StaffLedger.id.asc())
         )
-        stmt = select(
-            func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
-            func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
-        ).where(
-            StaffLedger.staff_id == staff_id,
-            StaffLedger.buyer_id == buyer_id,
-            cleared,
-            is_game,
-            StaffLedger.event_type.in_(("sale", "refund", "payout_deduct")),
-        )
-        row = (await self.session.execute(stmt)).one()
-        return max(int(row[0]), 0), max(int(row[1]), 0)
-
-    async def period_money(
-        self,
-        *,
-        staff_id: int,
-        link_id: int | None = None,
-        since: datetime | None = None,
-        until: datetime | None = None,
-    ) -> PeriodMoney:
-        base = [
-            StaffLedger.staff_id == staff_id,
-            StaffLedger.review_state != "rejected",
-            StaffLedger.event_type.in_(("sale", "refund", "payout_deduct")),
+        return [
+            (r[0], int(r[1]), int(r[2]), r[3]) for r in (await self.session.execute(stmt)).all()
         ]
-        if link_id is not None:
-            base.append(StaffLedger.link_id == link_id)
-        if since is not None:
-            base.append(StaffLedger.created_at >= since)
-        if until is not None:
-            base.append(StaffLedger.created_at < until)
-        is_sale = StaffLedger.event_type == "sale"
-        is_ref = StaffLedger.event_type == "refund"
-        is_pay = StaffLedger.event_type == "payout_deduct"
-        stmt = select(
-            func.coalesce(func.sum(case((is_sale, 1), else_=0)), 0),
-            func.count(func.distinct(case((is_sale, StaffLedger.buyer_id), else_=None))),
-            func.coalesce(func.sum(case((is_sale, StaffLedger.gross_stars), else_=0)), 0),
-            func.coalesce(func.sum(case((is_sale, StaffLedger.gross_cents), else_=0)), 0),
-            func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
-            func.coalesce(func.sum(case((is_ref, -StaffLedger.net_usd_micros), else_=0)), 0),
-            func.coalesce(func.sum(case((is_pay, -StaffLedger.net_usd_micros), else_=0)), 0),
-            func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
-        ).where(*base)
-        r = (await self.session.execute(stmt)).one()
-        return PeriodMoney(
-            sales_count=int(r[0]),
-            buyers_count=int(r[1]),
-            gross_stars=int(r[2]),
-            gross_cents=int(r[3]),
-            net_usd_micros=int(r[4]),
-            refund_usd_micros=int(r[5]),
-            payout_deduct_micros=int(r[6]),
-            commission_micros=int(r[7]),
-        )
 
-    async def by_goods(
-        self,
-        staff_id: int,
-        *,
-        link_id: int | None = None,
-        since: datetime | None = None,
-        until: datetime | None = None,
-    ) -> dict[str, tuple[int, int]]:
-        """goods_kind -> (net_usd_micros, commission_usd_micros)."""
+    async def payout_deducts_sum(self, staff_id: int, buyer_ids: list[int]) -> tuple[int, int]:
+        """Current cumulative (net_usd_micros, commission_usd_micros) of payout_deduct rows."""
         stmt = select(
-            StaffLedger.goods_kind,
             func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
             func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
         ).where(
             StaffLedger.staff_id == staff_id,
-            StaffLedger.review_state != "rejected",
-            StaffLedger.event_type.in_(("sale", "refund")),
+            StaffLedger.buyer_id.in_(buyer_ids),
+            StaffLedger.event_type == "payout_deduct",
         )
-        if link_id is not None:
-            stmt = stmt.where(StaffLedger.link_id == link_id)
-        if since is not None:
-            stmt = stmt.where(StaffLedger.created_at >= since)
-        if until is not None:
-            stmt = stmt.where(StaffLedger.created_at < until)
-        rows = (await self.session.execute(stmt.group_by(StaffLedger.goods_kind))).all()
-        return {str(k): (int(net), int(comm)) for k, net, comm in rows if k}
+        r = (await self.session.execute(stmt)).one()
+        return int(r[0]), int(r[1])
 
-    async def pending_reviews(self, staff_id: int, limit: int = 20) -> list[StaffLedger]:
+    async def sent_payouts_for_buyers(self, buyer_ids: list[int]) -> list[Payout]:
+        """All sent game payouts for `buyer_ids` in chronological order."""
+        when = func.coalesce(Payout.sent_at, Payout.created_at)
+        stmt = (
+            select(Payout)
+            .where(Payout.user_id.in_(buyer_ids), Payout.status == "sent")
+            .order_by(when.asc(), Payout.id.asc())
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def pending_reviews_count(self, staff_id: int) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(StaffLedger)
+            .where(
+                StaffLedger.staff_id == staff_id,
+                StaffLedger.review_flag != "",
+                StaffLedger.review_state == "",
+            )
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def pending_reviews(
+        self, staff_id: int, limit: int = 8, offset: int = 0
+    ) -> list[StaffLedger]:
         stmt = (
             select(StaffLedger)
             .where(
@@ -259,28 +250,8 @@ class StaffLedgerRepo:
                 StaffLedger.review_flag != "",
                 StaffLedger.review_state == "",
             )
-            .order_by(StaffLedger.created_at.desc())
+            .order_by(StaffLedger.created_at.desc(), StaffLedger.id.desc())
             .limit(limit)
+            .offset(offset)
         )
-        return list((await self.session.scalars(stmt)).all())
-
-    async def entries(
-        self,
-        staff_id: int,
-        *,
-        link_id: int | None = None,
-        since: datetime | None = None,
-        until: datetime | None = None,
-        limit: int | None = None,
-    ) -> list[StaffLedger]:
-        stmt = select(StaffLedger).where(StaffLedger.staff_id == staff_id)
-        if link_id is not None:
-            stmt = stmt.where(StaffLedger.link_id == link_id)
-        if since is not None:
-            stmt = stmt.where(StaffLedger.created_at >= since)
-        if until is not None:
-            stmt = stmt.where(StaffLedger.created_at < until)
-        stmt = stmt.order_by(StaffLedger.created_at.desc(), StaffLedger.id.desc())
-        if limit is not None:
-            stmt = stmt.limit(limit)
         return list((await self.session.scalars(stmt)).all())

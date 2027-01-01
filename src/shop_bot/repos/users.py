@@ -55,6 +55,13 @@ class UserRepo:
         stmt = select(User).where(func.lower(User.username) == query.lower())
         return await self.session.scalar(stmt)
 
+    async def find_by_username(self, username: str) -> list[User]:
+        clean = username.strip().removeprefix("@").lower()
+        if not clean:
+            return []
+        stmt = select(User).where(func.lower(User.username) == clean).order_by(User.id.asc())
+        return list((await self.session.scalars(stmt)).all())
+
     async def banned_count(self) -> int:
         stmt = select(func.count()).select_from(User).where(User.banned.is_(True))
         return int(await self.session.scalar(stmt) or 0)
