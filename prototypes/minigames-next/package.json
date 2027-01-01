@@ -32,7 +32,7 @@
     "@playwright/test": "1.66.1",
     "@sentry/cli": "4.9.0",
     "@types/node": "26.6.12",
-    "glob": "15.0.12",
+    "glob": "15.0.14",
     "intl-messageformat": "12.2.1",
     "json-schema-to-typescript": "16.0.0",
     "sharp": "0.35.6",
@@ -42,7 +42,7 @@
   },
   "pnpm": {
     "overrides": {
-      "glob": "15.0.12",
+      "glob": "15.0.14",
       "minimatch": "11.0.20",
       "sharp": "$sharp"
     },
