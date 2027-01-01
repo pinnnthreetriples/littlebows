@@ -47,7 +47,7 @@ async def repo(tmp_path: Path) -> Path:
         "art/hat.png",
         "tools/build-assets.mjs",
         "tests/a.ts",
-        "package-lock.json",
+        "pnpm-lock.yaml",
         "../../.github/workflows/ci.yml",
     ):
         path = tmp_path / GAME / name
@@ -58,7 +58,7 @@ async def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.mark.parametrize("name", ["src/main.ts", "src/new.ts", "art/hat.png", "package-lock.json"])
+@pytest.mark.parametrize("name", ["src/main.ts", "src/new.ts", "art/hat.png", "pnpm-lock.yaml"])
 async def test_what_the_build_is_made_of_changes_it(repo: Path, name: str) -> None:
     before = await _source(repo)
     (repo / GAME / name).write_text("two")
@@ -78,7 +78,7 @@ async def test_the_tests_and_the_bot_do_not(repo: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["art/hat.png", "art/new.png", "tools/build-assets.mjs", "package-lock.json"]
+    "name", ["art/hat.png", "art/new.png", "tools/build-assets.mjs", "pnpm-lock.yaml"]
 )
 async def test_the_pictures_are_made_anew_when_what_they_are_made_of_changes(
     repo: Path, name: str
@@ -119,7 +119,7 @@ async def test_all_the_pictures_are_made_of_is_listed() -> None:
     folders = {folder.as_posix() for file in files for folder in Path(file).parents}
     tracked = {*files, *folders} - {"."}
     listed = _listed()
-    assert {"art", "package-lock.json", ".nvmrc"} <= set(listed) <= tracked
+    assert {"art", "pnpm-lock.yaml", ".nvmrc"} <= set(listed) <= tracked
     seen, left = set[str](), {"tools/build-assets.mjs"}
     while left:
         name = left.pop()

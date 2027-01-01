@@ -17,7 +17,7 @@ bundled and modified; the fonts here keep their names and are not sold on their 
 
 ## Rebuilding
 
-Run `npm ci` in `prototypes/minigames-next` first: the sources are its font packages.
+Run `pnpm install --frozen-lockfile --prefer-offline` in `prototypes/minigames-next` first: the sources are its font packages.
 
 ```python
 # uv run --no-project --with fonttools --with brotli python build.py

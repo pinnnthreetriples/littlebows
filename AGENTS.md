@@ -24,6 +24,7 @@ There is no other way in.
 
 `.claude/hooks/guard.py` enforces rules 1, 3 and 5 for Claude Code. The `via-pull-request`
 CI job turns `main` red if a commit lands without a merged pull request.
+`.claude/hooks/fresh_main.py` refreshes `origin/main` (and fast-forwards local `main` when safe) on `SessionStart` and warns when a checkout starts behind `origin/main`.
 `.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`, and again
 after each later push, merge and deploy, a failed one too.
 
@@ -53,12 +54,12 @@ source alone, never the build: CI builds it and tests that build. The server has
 serves is in git too, and comes in a pull request of its own: `bash scripts/build_game.sh` before a deploy,
 when `scripts/deploy.sh` says that main's game is newer than its build. CI compares that build with its own
 byte for byte (`game`), and `src/shop_bot/webapp/next.source` names the sources it was made of. To look at a change in
-the bot itself, build it (`npm ci && node tools/build-assets.mjs && npm run build:bot`) and put `dist-bot/` in place of
+the bot itself, build it (`pnpm install --frozen-lockfile --prefer-offline && node tools/build-assets.mjs && pnpm run build:bot`) and put `dist-bot/` in place of
 `src/shop_bot/webapp/next/` without committing it. The source is not deployed (`.gitattributes`: `export-ignore`).
 
 What the server answers the game is described once, in Python: `services/games/shapes/` (required: always sent;
 `NotRequired`: only sometimes, its docstring says when). To add a field: the shape, then
-`UPDATE_SERVER_SCHEMA=1 uv run pytest tests/webapp/test_server_schema.py`, then `npm run types:server` in the game's folder.
+`UPDATE_SERVER_SCHEMA=1 uv run pytest tests/webapp/test_server_schema.py`, then `pnpm run types:server` in the game's folder.
 
 How its code is written (nothing allocated or rebuilt per frame, no stencil masks, check the current Pixi/GSAP
 docs before using an API, measure before and after, suggest what you see) is in its `docs/CODE-RULES.md`: read it
