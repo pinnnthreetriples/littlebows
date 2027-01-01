@@ -34,7 +34,6 @@ from shop_bot.webapp.keys import (
     CONFIG,
     IS_ADMIN,
     MAKER,
-    ON_SITE,
     REVEALS,
     STARS,
     TASKS,
@@ -42,7 +41,6 @@ from shop_bot.webapp.keys import (
     USER_ID,
 )
 from shop_bot.webapp.refusals import PLAY, answer_refused
-from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
@@ -77,7 +75,6 @@ async def get_state(request: web.Request) -> web.Response:
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
     ]
-    body["tries"]["account"] &= not request[ON_SITE]  # nothing is bought there: middleware.py
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
     payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}
@@ -85,16 +82,8 @@ async def get_state(request: web.Request) -> web.Response:
     payload["reports"] = bool(config.sentry_game_dsn.strip())
     # the game sends its analytics events (webapp/events.py) only when the server takes them
     payload["events"] = analytics.on()
-    if (
-        payload["events"]
-        and not request[ON_SITE]
-        and request.query.get("open") == "withdraw"
-        and "withdraw" in body
-    ):
+    if payload["events"] and request.query.get("open") == "withdraw" and "withdraw" in body:
         withdraw.opened(request[USER_ID], body["wallet"]["out"], body["withdraw"])
-    tg_only = await telegram_only(request)
-    if tg_only is not None:
-        payload["telegram_only"] = tg_only
     return web.json_response(payload)
 
 
@@ -211,8 +200,6 @@ async def _after_play(request: web.Request, game_id: int, result: PlayResult) ->
     """What a new play (not a replay) starts once it is committed; its analytics event last, so
     nothing it reads can keep the prize from the chat."""
     uow, user_id = request[UOW], request[USER_ID]
-    if request[ON_SITE]:
-        await uow.site.mark_played(result.play_id)
     if result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if result.discount and result.coupon:

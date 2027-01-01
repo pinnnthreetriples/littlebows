@@ -33,10 +33,6 @@ def _wcs(token: str) -> dict[str, str]:
     return {"Authorization": f"wcs {token}"}
 
 
-def _dcs(token: str) -> dict[str, str]:
-    return {"Authorization": f"dcs {token}"}
-
-
 async def _guest(site: TestClient) -> tuple[str, str]:
     """«Начать» on the site: the guest's session and the /start parameter of its link."""
     token = (await (await site.post("/w/api/guest", json={})).json())["session"]
@@ -65,12 +61,6 @@ async def _signed_in(site: TestClient, maker: async_sessionmaker, user_id: int) 
     resp = await site.post("/w/api/login", json={"code": code})
     assert resp.status == 200
     return (await resp.json())["session"]
-
-
-async def _games(site: TestClient, session: str) -> str:
-    resp = await site.post("/w/api/play", headers=_wcs(session), json={"url": f"{SITE}/"})
-    assert resp.status == 200
-    return (await resp.json())["url"].split("#dc=", 1)[1]
 
 
 def _login_links(calls: list, chat_id: int) -> list[str]:
@@ -120,27 +110,28 @@ async def test_a_guests_code_does_not_open_the_account_it_moved_into(
     assert (await site.post("/w/api/login", json={"code": code})).status == 401
 
 
-async def test_games_opened_from_the_site_carry_no_admin_rights(
+async def test_site_sessions_cannot_open_mini_app_or_admin(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    games = _dcs(await _games(site, await _signed_in(site, sessionmaker, ADMIN)))
-    assert (await site.get("/api/state", headers=games)).status == 200
-    assert (await site.get("/api/admin/editor", headers=games)).status == 403
+    session = await _signed_in(site, sessionmaker, ADMIN)
+    assert (await site.post("/w/api/play", headers=_wcs(session), json={"url": SITE})).status == 403
+    stale = {"Authorization": "dcs web.4242.9999999999.nonce.1.sig"}
+    assert (await site.get("/api/state", headers=stale)).status == 401
+    assert (await site.get("/api/admin/editor", headers=stale)).status == 401
     telegram = {"Authorization": f"tma {init_data(ADMIN)}"}
     assert (await site.get("/api/admin/editor", headers=telegram)).status == 200
 
 
-async def test_signing_out_everywhere_ends_games_sessions_and_the_code(
+async def test_signing_out_everywhere_ends_web_sessions_and_the_code(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     session = await _signed_in(site, sessionmaker, BUYER)
     code = (await (await site.post("/w/api/code", headers=_wcs(session), json={})).json())["code"]
-    games = _dcs(await _games(site, session))
-    assert (await site.get("/api/state", headers=games)).status == 200
+    assert (await site.get("/w/api/me", headers=_wcs(session))).status == 200
 
     assert (await site.post("/w/api/logout", headers=_wcs(session), json={})).status == 200
 
-    assert (await site.get("/api/state", headers=games)).status == 401
+    assert (await site.get("/w/api/me", headers=_wcs(session))).status == 401
     assert (await site.post("/w/api/login", json={"code": code})).status == 401
 
 

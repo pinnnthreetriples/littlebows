@@ -6,7 +6,7 @@ A site account is a guest (`web_guests`, also once moved into a Telegram account
 or a Telegram user who signed in on the site (`web_access.last_login_at`). Its payments count from
 the moment it came to the site: a guest's `created_at`, a Telegram user's `web_access.created_at`."""
 
-from sqlalchemy import Select, and_, case, distinct, func, not_, select, union_all, update
+from sqlalchemy import Select, and_, case, distinct, func, not_, select, union_all
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,10 +74,6 @@ class SiteFunnelRepo:
         """People who played on the site in the span."""
         stmt = select(func.count(distinct(GamePlay.user_id))).where(GamePlay.site.is_(True))
         return await self._count(stmt.where(*span.bounds(GamePlay.created_at, GamePlay.user_id)))
-
-    async def mark_played(self, play_id: int) -> None:
-        """The play was made on the site."""
-        await self.session.execute(update(GamePlay).where(GamePlay.id == play_id).values(site=True))
 
     async def to_telegram(self, span: Span) -> int:
         """Telegram accounts that took a guest of the site in the span."""

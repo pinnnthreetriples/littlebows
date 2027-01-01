@@ -19,7 +19,7 @@ from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webchat.conftest import BUYER, SITE, WEB_USER, Web
-from tests.webchat.test_takeover import _dcs, _games, _guest, _signed_in
+from tests.webchat.test_takeover import _guest, _signed_in, _wcs
 
 
 @pytest.fixture
@@ -38,12 +38,13 @@ async def test_a_site_session_is_not_offered_it_and_buys_nothing(
         await Uow(session).settings.set(SWITCH, "1")
         await session.execute(update(User).values(game_stars=100, game_stars_out=100))
         await session.commit()
-    headers = _dcs(await _games(site, session_))
-    state = await (await site.get("/api/state", headers=headers)).json()
-    assert state["tries"]["account"] is False
-    body = {"count": 1, "price": 25, "method": "wallet", "request_id": "site-buy-0001"}
-    resp = await site.post("/api/tries/buy", headers=headers, json=body)
+    resp = await site.post("/w/api/play", headers=_wcs(session_), json={"url": f"{SITE}/"})
     assert (resp.status, (await resp.json())["error"]) == (403, "telegram_only")
+    stale = {"Authorization": "dcs web.7001.9999999999.nonce.1.sig"}
+    assert (await site.get("/api/state", headers=stale)).status == 401
+    body = {"count": 1, "price": 25, "method": "wallet", "request_id": "site-buy-0001"}
+    resp = await site.post("/api/tries/buy", headers=stale, json=body)
+    assert (resp.status, (await resp.json())["error"]) == (401, "unauthorized")
     telegram = await (await site.get("/api/state", headers=auth(PLAYER))).json()
     assert telegram["tries"]["account"] is True
     async with sessionmaker() as session:

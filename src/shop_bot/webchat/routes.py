@@ -17,7 +17,7 @@ from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
-from shop_bot.webapp import next_game, web_session
+from shop_bot.webapp import site_gate
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import files, human, page
 from shop_bot.webchat.auth import WHO, Attempts, address, identify, network, refusal, signed_in
@@ -132,18 +132,20 @@ async def _page_of(request: web.Request, who: User) -> dict[str, Any]:
     """The whole page of a user: who it is, the chat's messages and the bot's keyboard."""
     chat = request.app[CHAT]
     bot = await request.app[BOT].me()
+    username = bot.username or ""
     guest = is_web_guest(who.id)
     telegram = (
-        web_guests.adopt_link(bot.username or "", _token(request), who.id)
+        web_guests.adopt_link(username, _token(request), who.id)
         if guest
-        else f"https://t.me/{bot.username or ''}"
+        else f"https://t.me/{username}"
     )
     return {
         "guest": guest,
         "telegram": telegram,
+        "play_url": site_gate.play_url(username, _token(request), who.id),
         "name": "" if guest else who.first_name,
         "lang": who.language_code,
-        "bot": bot.username or "",
+        "bot": username,
         "title": bot.first_name,
         "messages": await chat.history(who.id),
         "keyboard": await chat.store.keyboard(who.id),
@@ -228,20 +230,9 @@ async def log_out_all(request: web.Request) -> web.Response:
 
 @signed_in
 async def play(request: web.Request) -> web.Response:
-    """A Mini App button: the games page, signed in as this user. Its session
-    ends with the site's sessions and never has an admin's rights (webapp/middleware.py)."""
-    url = str((await _json(request)).get("url") or "")
-    base = request.app[CONFIG].webapp_url.rstrip("/")
-    if not base or not (url == base or url.startswith((base + "/", base + "?", base + "#"))):
-        return refusal(400, "bad")
-    async with request.app[MAKER]() as session:
-        access = await Uow(session).web_chat.access(request[WHO].id)
-    if access is None:
-        return refusal(401, "session")
-    seconds = web_session.SESSION_SECONDS
-    games = web_session.issue(_token(request), request[WHO].id, seconds, access.version)
-    games_page = next_game.page_url(base, url)
-    return web.json_response({"url": f"{games_page}#{web_session.SESSION_FRAGMENT}={games}"})
+    """Mini App play is Telegram-only; site sessions never receive a game token."""
+    with using(request[WHO].language_code or guess(None)):
+        return refusal(403, "telegram_only", t(site_gate.PLAY_IN_TELEGRAM))
 
 
 async def file(request: web.Request) -> web.StreamResponse:

@@ -29,7 +29,6 @@ from shop_bot.services.channel_deleter_types import (
 )
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
-from shop_bot.webapp import web_session
 from shop_bot.webapp.keys import BOT, CHANNEL_DELETER, DELETER_AUTH
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.journal_rows import journal
@@ -250,14 +249,11 @@ async def test_backup_restore_strips_session_and_hides_stale_status(
     assert body["source"] == "none" and body["channel_status"] is None
 
 
-async def test_on_site_403_max_len_400_and_generation_guard(
+async def test_on_site_401_max_len_400_and_generation_guard(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    async with sessionmaker() as session:
-        await Uow(session).web_chat.ensure(ADMIN)
-        await session.commit()
-    dcs = {"Authorization": f"dcs {web_session.issue(TEST_TOKEN, ADMIN, 300, 1)}"}
-    assert (await web.get("/api/admin/deleter", headers=dcs)).status == 403
+    dcs = {"Authorization": "dcs web.4242.9999999999.nonce.1.sig"}
+    assert (await web.get("/api/admin/deleter", headers=dcs)).status == 401
     for path, body in (
         ("/api/admin/deleter/start", {"phone": "+" + "1" * 65}),
         ("/api/admin/deleter/verify", {"code": "1" * 33}),

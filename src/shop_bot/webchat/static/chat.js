@@ -13,7 +13,16 @@ import { initSheet, openSheet } from "./sheet.js";
 import { animateAvatar } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { me: null, bot: "", name: "", lang: null, telegram: "", guest: false, connected: false };
+const state = {
+  me: null,
+  bot: "",
+  name: "",
+  lang: null,
+  telegram: "",
+  playUrl: "",
+  guest: false,
+  connected: false,
+};
 const REVEAL_WAIT = 200; // ms the chat may wait for the emoji pictures in sight before it shows
 
 const feed = new Feed($("feed"), {
@@ -140,11 +149,12 @@ async function press(button) {
 }
 
 // A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would. Not a guest's
-// «open in Telegram» link (start=web_…, services/web_guests.py): that one must reach Telegram.
+// «open in Telegram» link (start=web_… / play_web_… / play): those must reach Telegram.
 function ownStart(url) {
   const found = /^(?:https?:\/\/)?(?:t|telegram)\.me\/([\w]+)\/?(?:\?start=([\w-]+))?$/i.exec(url);
   if (!found || found[1].toLowerCase() !== state.bot.toLowerCase()) return null;
   if (found[2]?.startsWith("web_")) return null;
+  if (found[2] === "play" || found[2]?.startsWith("play_web_")) return null;
   return found[2] ? `/start ${found[2]}` : "/start";
 }
 
@@ -158,17 +168,28 @@ function openUrl(url) {
   if (safe) window.open(safe, "_blank", "noopener,noreferrer");
 }
 
-async function openApp(button) {
-  const tab = window.open("", "_blank");
-  const { status: code, data } = await waiting(button, call("play", { url: button.dataset.app }));
-  if (code === 200 && data.url && tab) {
-    tab.opener = null;
-    tab.location.href = data.url;
-  } else {
-    tab?.close();
-    if (code === 401) ended(data);
-    else toast(t("offline"));
+function playReason(url) {
+  try {
+    const open = new URL(url, location.origin).searchParams.get("open");
+    if (open === "withdraw") return "play_withdraw";
+    if (open === "video") return "play_video";
+  } catch {
+    // malformed URL falls back to default play copy
   }
+  return "play_spin";
+}
+
+function openApp(button) {
+  const target = safeUrl(state.playUrl || state.telegram);
+  if (!target) return toast(t("offline"));
+  const reason = playReason(button.dataset.app || "");
+  const text = $("play-text");
+  text.dataset.t = reason;
+  text.textContent = t(reason);
+  const go = $("play-go");
+  go.href = target;
+  show($("ov-play"));
+  go.focus();
 }
 
 function onFeedClick(event) {
@@ -265,6 +286,7 @@ function applyMe(me) {
   state.name = me.name || t("guest");
   state.lang = me.lang;
   state.telegram = me.telegram;
+  state.playUrl = me.play_url || "";
   state.guest = me.guest;
   setLang(me.lang);
   document.title = me.title;
@@ -388,6 +410,7 @@ export function signOut(message = "") {
   $("app").classList.add("hidden");
   $("app").classList.remove("veiled");
   $("ov-sheet").classList.add("hidden");
+  $("ov-play").classList.add("hidden");
   feed.reset([]);
   showGate(message);
 }
@@ -402,10 +425,15 @@ function init() {
   $("btn-start").addEventListener("click", () => say("/start"));
   $("btn-menu").addEventListener("click", openSheet);
   $("alert-ok").addEventListener("click", () => hide($("ov-alert")));
+  $("ov-play").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget || event.target.closest("#play-close, #play-go")) {
+      hide($("ov-play"));
+    }
+  });
   $("lightbox").addEventListener("click", () => hide($("lightbox")));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) hide($(id));
+    for (const id of ["lightbox", "ov-alert", "ov-sheet", "ov-play", "cmds"]) hide($(id));
     $("btn-cmd").setAttribute("aria-expanded", "false");
   });
   document.addEventListener("visibilitychange", () => {

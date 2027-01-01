@@ -126,16 +126,15 @@ async def test_chatting_through_the_api(site: TestClient, sessionmaker: async_se
     assert history
 
 
-async def test_games_open_signed_in_only_on_the_shop_site(
+async def test_games_do_not_issue_site_sessions(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     headers = await _signed_in(site, sessionmaker)
-    resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/?p=wheel"})
-    assert (await resp.json())["url"].startswith(f"{SITE}/next/?p=wheel#dc=")
+    me = await (await site.get("/w/api/me", headers=headers)).json()
+    assert me["play_url"] == "https://t.me/shop_test_bot?start=play"
     resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/next/"})
-    assert (await resp.json())["url"].startswith(f"{SITE}/next/#dc=")
-    elsewhere = {"url": "https://games.test.evil.com/"}
-    assert (await site.post("/w/api/play", headers=headers, json=elsewhere)).status == 400
+    assert resp.status == 403
+    assert (await resp.json())["error"] == "telegram_only"
 
 
 async def test_a_file_is_served_by_its_signed_address(site: TestClient) -> None:

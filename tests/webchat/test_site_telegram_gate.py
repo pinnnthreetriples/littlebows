@@ -16,11 +16,13 @@ from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.identity import GUEST_MIN
 from shop_bot.services.web_guests import MAX_GUESTS, PLAY_PREFIX, PLAY_START, adopt_link
 from shop_bot.webapp.keys import BOT
+from shop_bot.webapp.site_gate import play_url
+from shop_bot.webchat.page import STATIC
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.contract_shapes import check
 from tests.webchat.conftest import BUYER, SITE
-from tests.webchat.test_takeover import _dcs, _games, _guest, _signed_in, _telegram
+from tests.webchat.test_takeover import _guest, _signed_in, _telegram, _wcs
 
 
 @pytest.fixture
@@ -65,27 +67,36 @@ async def _pick_lang(dp: Dispatcher, site: TestClient, user_id: int, code: str =
     await dp.feed_update(site.app[BOT], Update(update_id=2, callback_query=query))
 
 
-async def test_state_and_post_gate_for_site_sessions(
+async def test_site_returns_telegram_links_and_blocks_mini_app_sessions(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _enable_wheel(sessionmaker)
     session = await _signed_in(site, sessionmaker, BUYER)
-    site_headers = _dcs(await _games(site, session))
-    state = await (await site.get("/api/state", headers=site_headers)).json()
-    tg_only = state["telegram_only"]
-    assert f"?start={PLAY_START}" in tg_only["url"]
-    assert tg_only["support_url"].startswith("https://")
-    check(state, "ServerState")
+    me = await (await site.get("/w/api/me", headers=_wcs(session))).json()
+    assert f"?start={PLAY_START}" in me["play_url"]
+
+    refused = await site.post("/w/api/play", headers=_wcs(session), json={"url": f"{SITE}/"})
+    assert refused.status == 403
+    assert (await refused.json())["error"] == "telegram_only"
 
     tg_state = await (await site.get("/api/state", headers=auth(PLAYER))).json()
     assert "telegram_only" not in tg_state
+    check(tg_state, "ServerState")
 
     guest_session, _ = await _guest(site)
-    guest_headers = _dcs(await _games(site, guest_session))
-    guest_state = await (await site.get("/api/state", headers=guest_headers)).json()
-    start_param = guest_state["telegram_only"]["url"].split("?start=", 1)[1]
+    guest_me = await (await site.get("/w/api/me", headers=_wcs(guest_session))).json()
+    start_param = guest_me["play_url"].split("?start=", 1)[1]
     assert start_param.startswith(PLAY_PREFIX) and len(start_param) <= 64
+    assert play_url("", TEST_TOKEN, BUYER) == ""
 
+    guest_play = await site.post(
+        "/w/api/play", headers=_wcs(guest_session), json={"url": f"{SITE}/"}
+    )
+    assert guest_play.status == 403
+    assert (await guest_play.json())["error"] == "telegram_only"
+
+    stale_dcs = {"Authorization": "dcs web.7001.9999999999.nonce.1.sig"}
+    assert (await site.get("/api/state", headers=stale_dcs)).status == 401
     for path in (
         "/api/play",
         "/api/room/spin",
@@ -93,9 +104,19 @@ async def test_state_and_post_gate_for_site_sessions(
         "/api/wallet/topup",
         "/api/tries/buy",
     ):
-        resp = await site.post(path, headers=site_headers, json={"request_id": "site-block-1"})
-        assert resp.status == 403, path
-        assert (await resp.json())["error"] == "telegram_only", path
+        resp = await site.post(path, headers=stale_dcs, json={"request_id": "site-block-1"})
+        assert resp.status == 401, path
+        assert (await resp.json())["error"] == "unauthorized", path
+
+
+def test_webchat_static_shows_telegram_sheet_instead_of_opening_mini_app() -> None:
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    script = (STATIC / "chat.js").read_text(encoding="utf-8")
+    for element_id in ('id="ov-play"', 'id="play-go"', 'id="play-close"'):
+        assert element_id in html
+    assert 'id="play-help"' not in html
+    assert 'call("play"' not in script
+    assert 'show($("ov-play"))' in script
 
 
 async def test_start_play_sends_rich_web_play_screen(

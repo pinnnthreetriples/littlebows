@@ -1,5 +1,5 @@
 // The shop's picture (.ava.bot in chat.css). Its first frame (avatar-still.webp, 3 KB) paints with
-// the page; the animated one (avatar.webp, 90 KB) is fetched once the page has loaded, `after` has
+// the page; the animated one (avatar.webp, 82 KB) is fetched once the page has loaded, `after` has
 // settled (the sign-in's own downloads) and the page is idle, and once decoded it fades in over
 // the still, in the same box: the first paint never waits for it, and nothing blinks or moves
 // when it comes.

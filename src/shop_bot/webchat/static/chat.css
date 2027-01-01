@@ -309,8 +309,8 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 /* The shop's own picture: its first frame, then the animated one (avatar.js) fading in over it.
    The animation is a border-image, which the browser does not take for the page's largest paint
    (LCP): the still in the same box already was, and its moving coming later is no new content. */
-.ava.bot { position: relative; overflow: hidden; background: #2a1f30 url("avatar-still.webp") center / cover; }
-.ava.bot::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity var(--dur-fast) ease-out; }
+.ava.bot { position: relative; overflow: hidden; contain: layout paint style; background: #2a1f30 url("avatar-still.webp") center / cover; }
+.ava.bot::after { content: ""; position: absolute; inset: 0; contain: strict; transform: translateZ(0); opacity: 0; transition: opacity var(--dur-fast) ease-out; }
 .ava-moving .ava.bot::after { border-image: url("avatar.webp") 0 fill / 0 / 0 stretch; opacity: 1; }
 .ava.big { width: 84px; height: 84px; margin: 0 auto; font-size: 34px; }
 .empty .btn { margin-top: 18px; }
@@ -365,6 +365,8 @@ textarea::placeholder { color: var(--muted); }
 .sheet.ask h2 { margin: 4px 0 0; font-size: 19px; font-weight: 650; }
 .sheet.ask .err { min-height: 0; margin: 0; }
 .sheet.ask .btn.primary { margin-top: 8px; }
+.sheet.ask .play-logo { width: 64px; height: 64px; margin-bottom: 4px; }
+.sheet.ask .play-hint { font-size: 13px; opacity: 0.85; }
 .me { display: flex; gap: 12px; align-items: center; padding: 4px 6px 14px; }
 .me .ava { width: 52px; height: 52px; font-size: 22px; }
 .group { border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); margin-bottom: 12px; overflow: hidden; }

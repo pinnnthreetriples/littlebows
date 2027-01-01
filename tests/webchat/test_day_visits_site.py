@@ -14,6 +14,7 @@ from shop_bot.services import day_visits, web_access, web_guests
 from shop_bot.services.web_guests import Merged
 from shop_bot.webchat import routes
 from tests.handlers.harness import TEST_TOKEN
+from tests.webapp.conftest import auth
 from tests.webchat.conftest import BUYER, SITE
 
 STATIC = Path(routes.__file__).parent / "static"
@@ -74,14 +75,15 @@ async def test_typing_on_a_page_left_open_is_a_visit(
     assert await visits(sessionmaker) == [(BUYER, "site")]
 
 
-async def test_the_game_opened_from_the_site_is_a_visit_of_the_game(
+async def test_the_game_refuses_site_sessions_and_counts_telegram_visits(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     headers = await session_of(sessionmaker)
-    opened = await site.post("/w/api/play", json={"url": SITE}, headers=headers)
-    games = (await opened.json())["url"].split("#dc=")[1]
-    state = await site.get("/api/state", headers={"Authorization": f"dcs {games}"})
-    assert state.status == 200
+    assert (await site.post("/w/api/play", json={"url": SITE}, headers=headers)).status == 403
+    stale = {"Authorization": "dcs web.7001.9999999999.nonce.1.sig"}
+    assert (await site.get("/api/state", headers=stale)).status == 401
+    assert await visits(sessionmaker) == []
+    assert (await site.get("/api/state", headers=auth(BUYER))).status == 200
     assert await visits(sessionmaker) == [(BUYER, "game")]
 
 

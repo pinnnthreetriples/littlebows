@@ -51,6 +51,12 @@ const WORDS = {
     switch_guest: "Вы сейчас гость: аккаунт гостя со всеми покупками и попытками будет потерян.",
     switch_keep: "Остаться в текущем",
     switch_go: "Войти в другой",
+    play_title: "Игра в Telegram",
+    play_spin: "Твоя игра и бесплатные попытки ждут в Telegram-боте.",
+    play_video: "Бесплатное видео и колесо удачи ждут в Telegram-боте.",
+    play_withdraw: "Баланс и вывод работают в Telegram-боте.",
+    play_hint: "Откроется Telegram → нажми Start → сразу появится кнопка игры",
+    close: "Закрыть",
   },
   en: {
     gate_title: "Web version",
@@ -103,6 +109,12 @@ const WORDS = {
     switch_guest: "You are a guest now: the guest account with all its purchases and tries will be lost.",
     switch_keep: "Stay in this one",
     switch_go: "Sign in to the other",
+    play_title: "Play in Telegram",
+    play_spin: "Your game and free tries are waiting in the Telegram bot.",
+    play_video: "Your free video and fortune wheel are waiting in the Telegram bot.",
+    play_withdraw: "Balance and withdrawals work in the Telegram bot.",
+    play_hint: "Telegram opens → tap Start → the Play button appears right away",
+    close: "Close",
   },
 };
 

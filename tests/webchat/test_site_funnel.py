@@ -18,8 +18,8 @@ from shop_bot.services import site_visits
 from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.site_visits import NOW_SECONDS, Online, Visitors
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webchat.conftest import SITE
 from tests.webchat.test_routes import _signed_in
-from tests.webchat.test_takeover import _dcs, _games
 
 ADDRESS = "203.0.113.77"
 
@@ -97,12 +97,13 @@ async def test_a_play_from_the_site_is_refused_and_one_from_telegram_plays(
 ) -> None:
     monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
     game_id, _ = await open_game(sessionmaker)
-    session = (await _signed_in(site, sessionmaker))["Authorization"].removeprefix("wcs ")
-    games = _dcs(await _games(site, session))
-    body = {"game_id": game_id, "tier_id": None, "request_id": "site-play-1"}
-    refused = await site.post("/api/play", headers=games, json=body)
+    headers = await _signed_in(site, sessionmaker)
+    refused = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/"})
     assert refused.status == 403
     assert (await refused.json())["error"] == "telegram_only"
+    body = {"game_id": game_id, "tier_id": None, "request_id": "site-play-1"}
+    stale = {"Authorization": "dcs web.7001.9999999999.nonce.1.sig"}
+    assert (await site.post("/api/play", headers=stale, json=body)).status == 401
     body = {**body, "request_id": "tg-play-1"}
     assert (await site.post("/api/play", headers=auth(PLAYER), json=body)).status == 200
     async with sessionmaker() as db:
