@@ -34,6 +34,7 @@ NOT_MOVED = {
     "staff_ledger.buyer_id": "immutable payroll audit trail; reversals look up by invoice_id",
     "staff_ledger.invoice_id": _NOT_A_PERSON,
     "staff_ledger.payout_id": _NOT_A_PERSON,
+    "staff_payout_policies.payout_id": _NOT_A_PERSON,
     "staff_ledger.net_usd_micros": _NOT_A_PERSON,
     "staff_ledger.commission_usd_micros": _NOT_A_PERSON,
 }
