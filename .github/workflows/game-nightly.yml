@@ -54,7 +54,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -o pipefail
-          pnpm --silent run e2e:night -- --list > "$RUNNER_TEMP/listed.txt"
+          pnpm --silent run e2e:night --list > "$RUNNER_TEMP/listed.txt"
           choose() { python3 ../../scripts/night_tests.py "$RUNNER_TEMP/listed.txt" "$RUNNER_TEMP/night-tests.txt" "$@"; }
           if [ "$EVENT" = "pull_request" ]; then
             git diff --name-only --no-renames -z HEAD^1 HEAD | choose --changed | tee -a "$GITHUB_OUTPUT"
@@ -115,7 +115,7 @@ jobs:
           set -o pipefail
           awk -v i="$INDEX" -v n="$TOTAL" '(NR - 1) % n == i' "$RUNNER_TEMP/night-tests.txt" | tee "$RUNNER_TEMP/part.txt"
           test -s "$RUNNER_TEMP/part.txt"
-      - run: pnpm run e2e:night -- --test-list="$RUNNER_TEMP/part.txt"
+      - run: pnpm run e2e:night --test-list="$RUNNER_TEMP/part.txt"
         env:
           PW_SOFT: "1"
           # Three browsers on the machine's four cores: 50 tests of all the files took 2.5 times less than with one, and all passed

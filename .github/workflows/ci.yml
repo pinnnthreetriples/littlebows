@@ -374,7 +374,7 @@ jobs:
           key: playwright-shell-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --only-shell chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
-        run: pnpm run e2e:bot -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm run e2e:bot --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PW_SOFT: "1"
           # The runner has no graphics card: with every pixel drawn, one game took the whole machine for 3–5 frames a second. No test
@@ -392,7 +392,7 @@ jobs:
         if: failure()
         continue-on-error: true
         timeout-minutes: 8
-        run: mv test-results first-run && mkdir test-results && cp first-run/.last-run.json test-results/ && pnpm run e2e:bot -- --last-failed
+        run: mv test-results first-run && mkdir test-results && cp first-run/.last-run.json test-results/ && pnpm run e2e:bot --last-failed
         env:
           PW_SOFT: "1"
           PW_DRAW: "0.5"
