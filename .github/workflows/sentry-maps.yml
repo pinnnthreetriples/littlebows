@@ -47,17 +47,21 @@ jobs:
       - if: steps.keys.outputs.on == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: steps.keys.outputs.on == '1'
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: 10.30.3
+      - if: steps.keys.outputs.on == '1'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-          cache: npm
-          cache-dependency-path: prototypes/minigames-next/package-lock.json
+          cache: pnpm
+          cache-dependency-path: prototypes/minigames-next/pnpm-lock.yaml
       - if: steps.keys.outputs.on == '1'
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile --prefer-offline
       - if: steps.keys.outputs.on == '1'
         run: node tools/build-assets.mjs
       - if: steps.keys.outputs.on == '1'
-        run: npm run build:bot
+        run: pnpm run build:bot
       # maps of another build would point at the wrong lines: the served one must be this build byte for byte. When main has newer
       # sources than the build, this commit is not deployed either (scripts/deploy.sh): the next build brings its own maps
       - name: The maps belong to the served build
@@ -84,7 +88,7 @@ jobs:
               name=$(basename "$js")
               { cat "$js"; printf '\n//# sourceMappingURL=%s.map\n' "$name"; } > "dist-maps/$part/$name"
             done
-            npx sentry sourcemap upload "$SENTRY_ORG/$SENTRY_PROJECT" "dist-maps/$part" \
+            pnpm exec sentry sourcemap upload "$SENTRY_ORG/$SENTRY_PROJECT" "dist-maps/$part" \
               --release "$release" --url-prefix "~/next/$part/" --no-rewrite
           done
           echo "Source maps of $release uploaded" >> "$GITHUB_STEP_SUMMARY"

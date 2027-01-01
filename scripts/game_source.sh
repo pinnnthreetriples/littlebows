@@ -3,5 +3,5 @@
 # (src/shop_bot/webapp/next.source), CI and scripts/deploy.sh compare: is this build of these sources?
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)/prototypes/minigames-next"
-git ls-tree -r "${1:?a commit}" -- src art tools index.html vite.config.ts tsconfig.json package.json package-lock.json .nvmrc \
+git ls-tree -r "${1:?a commit}" -- src art tools index.html vite.config.ts tsconfig.json package.json pnpm-lock.yaml .nvmrc \
   | git hash-object --stdin

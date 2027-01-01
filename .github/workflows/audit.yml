@@ -37,18 +37,21 @@ jobs:
         working-directory: prototypes/minigames-next
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: 10.30.3
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-      # npm audit reads package-lock.json; nothing needs installing
+      # pnpm audit reads pnpm-lock.yaml; nothing needs installing
       - name: What the players get (pixi.js, gsap, fonts)
-        run: npm audit --omit=dev --audit-level=moderate
+        run: pnpm audit --prod --audit-level=moderate
       - name: The build tools (listed, not failing)
         run: |
           {
-            echo "### npm audit: build tools (devDependencies)"
+            echo "### pnpm audit: build tools (devDependencies)"
             echo '```'
-            npm audit --audit-level=high 2>&1 | tail -n 40 || true
+            pnpm audit --audit-level=high 2>&1 | tail -n 40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

@@ -7,5 +7,5 @@ cd "$(git rev-parse --show-toplevel)/prototypes/minigames-next"
 {
   git rev-parse "${1:?a commit}:.github/workflows/ci.yml"
   git ls-tree -r "$1" -- art tools/build-assets.mjs tools/pack-tight.mjs tools/glob-hook.mjs tools/glob-sorted.mjs \
-    src/design/art.ts src/design/brand.ts src/design/reelsSkin.ts src/design/demoSilver.ts package.json package-lock.json .nvmrc
+    src/design/art.ts src/design/brand.ts src/design/reelsSkin.ts src/design/demoSilver.ts package.json pnpm-lock.yaml .nvmrc
 } | git hash-object --stdin

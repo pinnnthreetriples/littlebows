@@ -26,9 +26,9 @@ folder=$(mktemp -d)
 trap 'git worktree remove --force "$folder/main" 2>/dev/null || true' EXIT
 git worktree add -q --detach "$folder/main" "$sha"
 cd "$folder/main/$GAME"
-npm ci --no-audit --no-fund
+pnpm install --frozen-lockfile --prefer-offline
 node tools/build-assets.mjs
-npm run build:bot
+pnpm run build:bot
 cd "$folder/main"
 git rm -rq "$BUILD"
 mkdir -p "$BUILD"

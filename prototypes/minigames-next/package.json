@@ -3,10 +3,11 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "packageManager": "pnpm@10.30.3",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5180",
-    "build": "npm run check && tsc --noEmit && vite build",
-    "build:bot": "npm run check && tsc --noEmit && vite build --mode bot --outDir dist-bot && node tools/maps.mjs dist-bot dist-maps && node tools/compress.mjs dist-bot",
+    "build": "pnpm run check && tsc --noEmit && vite build",
+    "build:bot": "pnpm run check && tsc --noEmit && vite build --mode bot --outDir dist-bot && node tools/maps.mjs dist-bot dist-maps && node tools/compress.mjs dist-bot",
     "typecheck": "tsc --noEmit",
     "types:server": "node tools/server-types.mjs",
     "test": "vitest run",
@@ -31,6 +32,7 @@
     "@playwright/test": "1.66.0",
     "@sentry/cli": "4.9.0",
     "@types/node": "26.6.12",
+    "glob": "15.0.9",
     "intl-messageformat": "12.2.1",
     "json-schema-to-typescript": "16.0.0",
     "sharp": "0.35.6",
@@ -38,9 +40,14 @@
     "vite": "8.4.2",
     "vitest": "5.1.2"
   },
-  "overrides": {
-    "glob": "15.0.9",
-    "minimatch": "11.0.20",
-    "sharp": "$sharp"
+  "pnpm": {
+    "overrides": {
+      "glob": "15.0.9",
+      "minimatch": "11.0.20",
+      "sharp": "$sharp"
+    },
+    "ignoredBuiltDependencies": [
+      "cpu-features"
+    ]
   }
 }
