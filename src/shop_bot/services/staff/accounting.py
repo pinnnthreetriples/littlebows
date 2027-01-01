@@ -8,6 +8,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.antifraud import LinkedGroup, LinkedMember, UserSignal
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.premium import PremiumPurchase
+from shop_bot.db.models.shop import User
 from shop_bot.db.models.staff import StaffLedger, StaffMember
 from shop_bot.repos.linked import DIFFERENT
 from shop_bot.repos.staff_ledger import GAME_GOODS, LedgerSpec
@@ -72,7 +73,9 @@ async def review_flag_for(uow: Uow, staff: StaffMember, buyer_id: int) -> str:
     """Checks self-ref, ban, active (non-DIFFERENT) linked group, and shared device with staff."""
     if staff.telegram_id is not None and buyer_id == staff.telegram_id:
         return "self_ref"
-    user = await uow.users.get(buyer_id)
+    user = await uow.session.scalar(
+        select(User).where(User.id == buyer_id).execution_options(populate_existing=True)
+    )
     if user is not None and user.banned:
         return "banned"
     in_linked = await uow.session.scalar(

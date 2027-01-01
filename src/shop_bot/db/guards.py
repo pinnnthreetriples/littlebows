@@ -23,6 +23,7 @@ NEVER_DELETED = (
     "tariff_purchases",
     "try_key_moves",
     "staff_ledger",
+    "staff_payout_policies",
 )
 STAFF_LEDGER_IMMUTABLE = (
     "staff_id",
@@ -56,7 +57,10 @@ STAFF_LEDGER_REVIEW_GUARD = (
     " AND OLD.review_state = '' AND NEW.review_state IN ('approved', 'rejected'))"
     "); END"
 )
-# Only the balance columns: any other change of a row works, even of one that is wrong already.
+STAFF_PAYOUT_POLICY_IMMUTABLE = (
+    "CREATE TRIGGER staff_payout_policies_immutable BEFORE UPDATE ON staff_payout_policies BEGIN"
+    " SELECT RAISE(ABORT, 'staff_payout_policies are immutable'); END"
+)
 _WRITES = {"insert": "INSERT", "update": f"UPDATE OF {', '.join(BALANCES)}"}
 _BELOW_ZERO = " OR ".join(f"NEW.{column} < 0" for column in BALANCES)
 
@@ -89,6 +93,7 @@ def _triggers() -> list[tuple[str, str]]:
             " SELECT RAISE(ABORT, 'staff_ledger financial columns are immutable'); END",
         ),
         ("staff_ledger", STAFF_LEDGER_REVIEW_GUARD),
+        ("staff_payout_policies", STAFF_PAYOUT_POLICY_IMMUTABLE),
     ]
     return balances + money + immutable
 

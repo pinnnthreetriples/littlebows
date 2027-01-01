@@ -8,7 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from shop_bot.db.models.staff import StaffLedger
+from shop_bot.db.models.staff import StaffLedger, StaffPayoutPolicy
 
 GAME_GOODS = ("game_tries", "game_stars")
 
@@ -214,12 +214,35 @@ class StaffLedgerRepo:
             for r in (await self.session.execute(stmt)).all()
         ]
 
+    async def record_payout_policy(
+        self,
+        payout_id: int,
+        staff_id: int,
+        deduct: bool,
+        stars_rate_micros: int,
+        created_at: datetime,
+    ) -> None:
+        """Atomically freezes one (payout_id, staff_id) policy & FX snapshot on first send."""
+        stmt = (
+            sqlite_insert(StaffPayoutPolicy)
+            .values(
+                payout_id=payout_id,
+                staff_id=staff_id,
+                deduct=deduct,
+                stars_rate_micros=stars_rate_micros,
+                created_at=created_at,
+            )
+            .on_conflict_do_nothing(index_elements=["payout_id", "staff_id"])
+        )
+        await self.session.execute(stmt)
+
     async def payout_deduct_buckets(
         self, staff_id: int, buyer_ids: list[int], now: datetime
-    ) -> dict[datetime | None, tuple[int, int]]:
-        """Current `(net, comm)` sums by maturity bucket (`None` = available, else `hold_until`)."""
+    ) -> dict[tuple[int | None, datetime | None], tuple[int, int]]:
+        """Current `(net, comm)` sums by `(link_id, hold_until_or_None)` bucket."""
         stmt = (
             select(
+                StaffLedger.link_id,
                 StaffLedger.hold_until,
                 func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
                 func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
@@ -229,11 +252,12 @@ class StaffLedgerRepo:
                 StaffLedger.buyer_id.in_(buyer_ids),
                 StaffLedger.event_type == "payout_deduct",
             )
-            .group_by(StaffLedger.hold_until)
+            .group_by(StaffLedger.link_id, StaffLedger.hold_until)
         )
-        buckets: dict[datetime | None, tuple[int, int]] = {}
-        for h_until, net, comm in (await self.session.execute(stmt)).all():
-            key = h_until if (h_until is not None and h_until > now) else None
+        buckets: dict[tuple[int | None, datetime | None], tuple[int, int]] = {}
+        for link_id, h_until, net, comm in (await self.session.execute(stmt)).all():
+            hold = h_until if (h_until is not None and h_until > now) else None
+            key = (int(link_id) if link_id is not None else None, hold)
             prev_n, prev_c = buckets.get(key, (0, 0))
             buckets[key] = (prev_n + int(net), prev_c + int(comm))
         return {k: v for k, v in buckets.items() if v != (0, 0)}

@@ -135,3 +135,16 @@ class StaffLedger(Base):
     review_state: Mapped[str] = mapped_column(String(12), default="", server_default="")
     note: Mapped[str] = mapped_column(String(160), default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class StaffPayoutPolicy(Base):
+    """Immutable per-(payout, staff) deduction policy & FX snapshot captured on payout send."""
+
+    __tablename__ = "staff_payout_policies"
+    __table_args__ = (Index("ix_staff_payout_policies_payout", "payout_id"),)
+
+    payout_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff_members.id"), primary_key=True)
+    deduct: Mapped[bool] = mapped_column(Boolean)
+    stars_rate_micros: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

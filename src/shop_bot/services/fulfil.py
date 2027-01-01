@@ -53,6 +53,9 @@ async def mark_paid(
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
         await uow.refresh(invoice)  # reload user_id if a web guest merged during polling
+        buyer = await uow.users.get(invoice.user_id)
+        if buyer is not None:
+            await uow.refresh(buyer)  # reload banned/blocked if an admin updated buyer mid-poll
         await payment_effects(uow, invoice, config=config)  # money is honoured past code's limit
     return True
 

@@ -54,7 +54,7 @@ def _linked_exists():
     )
 
 
-def _cohort_buyers_subquery(staff_id: int | None):
+def _cohort_buyers_subquery(staff_id: int | None, link_id: int | None = None):
     stmt = (
         select(
             StaffLedger.staff_id.label("staff_id"),
@@ -66,6 +66,8 @@ def _cohort_buyers_subquery(staff_id: int | None):
     )
     if staff_id is not None:
         stmt = stmt.where(StaffLedger.staff_id == staff_id)
+    if link_id is not None:
+        stmt = stmt.where(StaffLedger.link_id == link_id)
     return stmt.distinct().subquery()
 
 
@@ -75,7 +77,7 @@ def _traffic_queries(
     click_q = select(LinkClick.kind, func.count()).join(
         StaffLink, StaffLink.id == LinkClick.link_id
     )
-    buyers = _cohort_buyers_subquery(staff_id)
+    buyers = _cohort_buyers_subquery(staff_id, link_id)
     attr_q = (
         select(
             func.count(),

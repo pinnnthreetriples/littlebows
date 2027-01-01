@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from shop_bot.db.models.room import Payout
-from shop_bot.db.models.staff import StaffLedger
+from shop_bot.db.models.staff import StaffLedger, StaffPayoutPolicy
 from shop_bot.db.models.web_chat import WebGuest
 from shop_bot.repos.staff_ledger import GAME_GOODS
 
@@ -209,6 +209,23 @@ class StaffReportsRepo:
             .order_by(when.asc(), Payout.id.asc())
         )
         return list((await self.session.scalars(stmt)).all())
+
+    async def payout_policies_for_payouts(
+        self, payout_ids: list[int]
+    ) -> dict[int, dict[int, tuple[bool, int]]]:
+        """Frozen `(deduct, stars_rate_micros)` per `(payout_id, staff_id)`."""
+        if not payout_ids:
+            return {}
+        stmt = select(
+            StaffPayoutPolicy.payout_id,
+            StaffPayoutPolicy.staff_id,
+            StaffPayoutPolicy.deduct,
+            StaffPayoutPolicy.stars_rate_micros,
+        ).where(StaffPayoutPolicy.payout_id.in_(payout_ids))
+        out: dict[int, dict[int, tuple[bool, int]]] = {}
+        for pid, sid, deduct, rate in (await self.session.execute(stmt)).all():
+            out.setdefault(int(pid), {})[int(sid)] = (bool(deduct), int(rate))
+        return out
 
     async def payout_rates_by_staff(self, buyer_ids: list[int]) -> dict[int, dict[int, int]]:
         """Earliest frozen `stars_rate_micros` per `(staff_id, payout_id)` for a buyer family."""

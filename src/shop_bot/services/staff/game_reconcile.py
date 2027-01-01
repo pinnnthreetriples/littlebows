@@ -1,4 +1,4 @@
-"""Order-independent, rate-frozen, bucket-exact game payout deduction reconciliation."""
+"""Order-independent, policy-frozen, per-link & hold-bucket exact game payout reconciliation."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,27 +9,40 @@ from shop_bot.repos.staff_ledger import GameDeposit, LedgerSpec
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 
-BucketMap = dict[datetime | None, tuple[int, int]]
-SliceRow = tuple[datetime | None, int, int]
+DepositKey = tuple[int, int | None]  # (staff_id, link_id)
+BucketKey = tuple[int | None, datetime | None]  # (link_id, hold_until)
+HoldMap = dict[datetime | None, tuple[int, int]]
+BucketMap = dict[BucketKey, tuple[int, int]]
+SliceRow = tuple[int | None, datetime | None, int, int]
+PolicyMap = dict[int, dict[int, tuple[bool, int]]]
 
 
-def _add_pair(mapping: BucketMap, key: datetime | None, net: int, comm: int) -> None:
+def _dep_sort_key(key: DepositKey) -> tuple[int, int]:
+    return (key[0], -1 if key[1] is None else key[1])
+
+
+def _bucket_sort_key(key: BucketKey, moment: datetime) -> tuple[int, bool, datetime]:
+    link_id, hold = key
+    return (-1 if link_id is None else link_id, hold is not None, hold or moment)
+
+
+def _add_hold(mapping: HoldMap, key: datetime | None, net: int, comm: int) -> None:
     prev_n, prev_c = mapping.get(key, (0, 0))
     mapping[key] = (prev_n + net, prev_c + comm)
 
 
-def _charge_staff(
-    sid: int,
+def _charge_key(
+    key: DepositKey,
     take_net: int,
-    pool_net: dict[int, int],
-    pool_comm: dict[int, int],
-    ded: dict[int, list[int]],
+    pool_net: dict[DepositKey, int],
+    pool_comm: dict[DepositKey, int],
+    ded: dict[DepositKey, list[int]],
 ) -> None:
-    rem_n, rem_c = pool_net[sid], pool_comm[sid]
+    rem_n, rem_c = pool_net[key], pool_comm[key]
     take_c = min((take_net * rem_c + rem_n // 2) // rem_n, rem_c) if rem_c > 0 else 0
-    pool_net[sid] = rem_n - take_net
-    pool_comm[sid] = rem_c - take_c
-    slot = ded.setdefault(sid, [0, 0])
+    pool_net[key] = rem_n - take_net
+    pool_comm[key] = rem_c - take_c
+    slot = ded.setdefault(key, [0, 0])
     slot[0] += take_net
     slot[1] += take_c
 
@@ -37,48 +50,48 @@ def _charge_staff(
 def _apply_payout(
     payout: Payout,
     p_rates: dict[int, int],
-    pool_net: dict[int, int],
-    pool_comm: dict[int, int],
-    ded: dict[int, list[int]],
+    pool_net: dict[DepositKey, int],
+    pool_comm: dict[DepositKey, int],
+    ded: dict[DepositKey, list[int]],
 ) -> None:
-    active = [s for s in sorted(p_rates) if pool_net.get(s, 0) > 0]
+    active = [k for k in sorted(pool_net, key=_dep_sort_key) if k[0] in p_rates and pool_net[k] > 0]
     if not active or payout.amount <= 0:
         return
     if len(active) == 1:
-        sid = active[0]
-        take = min(payout.amount * p_rates[sid], pool_net[sid])
-        _charge_staff(sid, take, pool_net, pool_comm, ded)
+        key = active[0]
+        take = min(payout.amount * p_rates[key[0]], pool_net[key])
+        _charge_key(key, take, pool_net, pool_comm, ded)
         return
-    total_avail = sum(pool_net[s] for s in active)
-    rem_take = min(payout.amount * p_rates[active[0]], total_avail)
+    total_avail = sum(pool_net[k] for k in active)
+    rem_take = min(payout.amount * p_rates[active[0][0]], total_avail)
     total_pool = total_avail
-    for idx, sid in enumerate(active):
+    for idx, key in enumerate(active):
         if rem_take <= 0:
             break
-        orig = pool_net[sid]
+        orig = pool_net[key]
         share = (
             min(rem_take, orig)
             if idx == len(active) - 1
             else min((rem_take * orig + total_pool // 2) // total_pool, orig)
         )
         if share > 0:
-            _charge_staff(sid, share, pool_net, pool_comm, ded)
+            _charge_key(key, share, pool_net, pool_comm, ded)
             rem_take -= share
         total_pool -= orig
 
 
-def _target_buckets(need_net: int, need_comm: int, caps: BucketMap, moment: datetime) -> BucketMap:
-    """Distributes deductions in maturity order (`None` available first, then earliest hold)."""
-    rem_n, rem_c = need_net, need_comm
-    out: BucketMap = {}
-    for bucket in sorted(caps, key=lambda d: (d is not None, d or moment)):
-        cap_n, cap_c = caps[bucket]
+def _fill_target_buckets(
+    out: BucketMap, link_id: int | None, vals: list[int], caps: HoldMap, moment: datetime
+) -> None:
+    """Distributes deductions for one (staff, link) in maturity order (`None` first, then holds)."""
+    rem_n, rem_c = vals[0], vals[1]
+    for hold in sorted(caps, key=lambda d: (d is not None, d or moment)):
+        cap_n, cap_c = caps[hold]
         take_n, take_c = min(rem_n, cap_n), min(rem_c, cap_c)
         if take_n > 0 or take_c > 0:
-            out[bucket] = (-take_n, -take_c)
+            out[(link_id, hold)] = (-take_n, -take_c)
             rem_n -= take_n
             rem_c -= take_c
-    return out
 
 
 def compute_payout_targets(
@@ -87,15 +100,11 @@ def compute_payout_targets(
     eligible_rates: dict[int, dict[int, int]],
     moment: datetime,
 ) -> dict[int, BucketMap]:
-    """Single-pass O(D + P) target bucket deductions per staff across all eligible payouts.
-
-    Consumes net headroom even on 0%-rate deposits so spent deposits never dilute later payouts,
-    and caps every maturity bucket by its deposit net/commission so no bucket goes negative.
-    """
-    pool_net: dict[int, int] = {}
-    pool_comm: dict[int, int] = {}
-    bucket_caps: dict[int, BucketMap] = {}
-    ded: dict[int, list[int]] = {}
+    """Single-pass O(D + P) target deductions per `(staff, link_id, hold_until)` bucket."""
+    pool_net: dict[DepositKey, int] = {}
+    pool_comm: dict[DepositKey, int] = {}
+    bucket_caps: dict[DepositKey, HoldMap] = {}
+    ded: dict[DepositKey, list[int]] = {}
     dep_idx, total_deps = 0, len(deposits)
     for payout in payouts:
         p_rates = eligible_rates.get(payout.id)
@@ -104,59 +113,57 @@ def compute_payout_targets(
         p_time = payout.sent_at or payout.created_at or moment
         while dep_idx < total_deps and deposits[dep_idx].created_at <= p_time:
             dep = deposits[dep_idx]
-            pool_net[dep.staff_id] = pool_net.get(dep.staff_id, 0) + dep.net_usd_micros
-            pool_comm[dep.staff_id] = pool_comm.get(dep.staff_id, 0) + dep.commission_usd_micros
-            bucket = dep.hold_until if (dep.hold_until and dep.hold_until > moment) else None
-            _add_pair(
-                bucket_caps.setdefault(dep.staff_id, {}),
-                bucket,
-                dep.net_usd_micros,
-                dep.commission_usd_micros,
+            key = (dep.staff_id, dep.link_id)
+            pool_net[key] = pool_net.get(key, 0) + dep.net_usd_micros
+            pool_comm[key] = pool_comm.get(key, 0) + dep.commission_usd_micros
+            hold = dep.hold_until if (dep.hold_until and dep.hold_until > moment) else None
+            _add_hold(
+                bucket_caps.setdefault(key, {}), hold, dep.net_usd_micros, dep.commission_usd_micros
             )
             dep_idx += 1
         _apply_payout(payout, p_rates, pool_net, pool_comm, ded)
-    return {
-        sid: _target_buckets(vals[0], vals[1], bucket_caps.get(sid, {}), moment)
-        for sid, vals in ded.items()
-        if vals[0] > 0 or vals[1] > 0
-    }
+    result: dict[int, BucketMap] = {}
+    for (sid, lid), vals in ded.items():
+        if vals[0] > 0 or vals[1] > 0:
+            _fill_target_buckets(
+                result.setdefault(sid, {}), lid, vals, bucket_caps[(sid, lid)], moment
+            )
+    return result
 
 
 def _bucket_diffs(target: BucketMap, current: BucketMap, moment: datetime) -> list[SliceRow]:
-    keys = sorted(set(target) | set(current), key=lambda d: (d is not None, d or moment))
+    keys = sorted(set(target) | set(current), key=lambda k: _bucket_sort_key(k, moment))
     diffs: list[SliceRow] = []
-    for bucket in keys:
-        t_n, t_c = target.get(bucket, (0, 0))
-        c_n, c_c = current.get(bucket, (0, 0))
+    for key in keys:
+        t_n, t_c = target.get(key, (0, 0))
+        c_n, c_c = current.get(key, (0, 0))
         if t_n != c_n or t_c != c_c:
-            diffs.append((bucket, t_n - c_n, t_c - c_c))
+            diffs.append((key[0], key[1], t_n - c_n, t_c - c_c))
     return diffs
 
 
 @dataclass(frozen=True)
 class _ReconcileCtx:
     staff_id: int
-    link_id: int | None
     canonical: int
     trigger_key: str
     payout_id: int | None
-    freeze_payout: bool
-    stars_out: int
+    rate_micros: int
     moment: datetime
 
 
 def _deduct_spec(ctx: _ReconcileCtx, key: str, row: SliceRow, *, attach: bool) -> LedgerSpec:
-    hold_until, s_net, s_comm = row
+    link_id, hold_until, s_net, s_comm = row
     return LedgerSpec(
         staff_id=ctx.staff_id,
-        link_id=ctx.link_id,
+        link_id=link_id,
         buyer_id=ctx.canonical,
         event_type="payout_deduct",
         idempotency_key=f"payrec:{ctx.staff_id}:{ctx.canonical}:{key}",
         payout_id=ctx.payout_id if attach else None,
         goods_kind="game_payout",
         method="payout",
-        stars_rate_micros=ctx.stars_out if attach else 0,
+        stars_rate_micros=ctx.rate_micros if attach else 0,
         net_usd_micros=s_net,
         commission_usd_micros=s_comm,
         hold_until=hold_until,
@@ -169,50 +176,38 @@ async def _reconcile_staff_member(
 ) -> StaffLedger | None:
     current = await uow.staff_ledger.payout_deduct_buckets(ctx.staff_id, family, ctx.moment)
     diffs = _bucket_diffs(target, current, ctx.moment)
-    if diffs:
-        last: StaffLedger | None = None
-        for idx, row in enumerate(diffs):
-            key = f"{ctx.trigger_key}:{idx}" if len(diffs) > 1 else ctx.trigger_key
-            last = await uow.staff_ledger.append(
-                _deduct_spec(ctx, key, row, attach=ctx.freeze_payout and idx == 0)
-            )
-        return last
-    if ctx.freeze_payout and await uow.staff_reports.has_flagged_game_deposit(ctx.staff_id, family):
-        return await uow.staff_ledger.append(
-            _deduct_spec(ctx, f"anchor:{ctx.payout_id}", (None, 0, 0), attach=True)
-        )
-    return None
+    last: StaffLedger | None = None
+    for idx, row in enumerate(diffs):
+        key = f"{ctx.trigger_key}:{idx}" if len(diffs) > 1 else ctx.trigger_key
+        attach = ctx.payout_id is not None and idx == 0
+        last = await uow.staff_ledger.append(_deduct_spec(ctx, key, row, attach=attach))
+    return last
 
 
 def _build_eligible_rates(
-    frozen_by_staff: dict[int, dict[int, int]],
-    staff_map: dict[int, StaffMember],
-    payout_id: int | None,
-    stars_out: int,
+    policies: PolicyMap, legacy_by_staff: dict[int, dict[int, int]]
 ) -> dict[int, dict[int, int]]:
+    """Uses frozen `staff_payout_policies`; falls back to legacy ledger rates only when absent."""
     eligible: dict[int, dict[int, int]] = {}
-    for sid, pm in frozen_by_staff.items():
+    for sid, pm in legacy_by_staff.items():
         for pid, rate in pm.items():
-            eligible.setdefault(pid, {})[sid] = rate
-    if payout_id is not None:
-        for sid, member in staff_map.items():
-            if member.deduct_payouts and payout_id not in frozen_by_staff.get(sid, {}):
-                eligible.setdefault(payout_id, {})[sid] = stars_out
+            if sid not in policies.get(pid, {}):
+                eligible.setdefault(pid, {})[sid] = rate
+    for pid, staff_policies in policies.items():
+        for sid, (deduct, rate) in staff_policies.items():
+            if deduct:
+                eligible.setdefault(pid, {})[sid] = rate
     return eligible
 
 
 async def _staff_for_family(
-    uow: Uow, family: list[int], canonical: int, focus_staff_id: int | None
-) -> tuple[dict[int, StaffMember], dict[int, int]]:
+    uow: Uow, family: list[int], canonical: int, extra_ids: set[int]
+) -> dict[int, StaffMember]:
     attr = await uow.staff.attribution(canonical)
-    ids = set(await uow.staff_reports.game_staff_ids_for_buyers(family))
+    ids = set(await uow.staff_reports.game_staff_ids_for_buyers(family)) | extra_ids
     if attr is not None:
         ids.add(attr.staff_id)
-    if focus_staff_id is not None:
-        ids.add(focus_staff_id)
-    staff_map = {s.id: s for sid in sorted(ids) if (s := await uow.staff.get(sid))}
-    links = {attr.staff_id: attr.link_id} if attr is not None else {}
-    return staff_map, links
+    return {s.id: s for sid in sorted(ids) if (s := await uow.staff.get(sid))}
 
 
 async def _reconcile_family(
@@ -225,27 +220,38 @@ async def _reconcile_family(
     now: datetime | None = None,
 ) -> StaffLedger | None:
     canonical, family = await uow.staff.buyer_family_ids(buyer_id)
-    staff_map, links = await _staff_for_family(uow, family, canonical, focus_staff_id)
+    sent = await uow.staff_reports.sent_payouts_for_buyers(family)
+    sent_ids = [p.id for p in sent]
+    policies = await uow.staff_reports.payout_policies_for_payouts(sent_ids)
+    extra = {sid for sm in policies.values() for sid in sm}
+    if focus_staff_id is not None:
+        extra.add(focus_staff_id)
+    staff_map = await _staff_for_family(uow, family, canonical, extra)
     if not staff_map:
         return None
     moment = now or utc_now()
     stars_out = await uow.settings.get_int("staff_stars_out_micros")
+    legacy = await uow.staff_reports.payout_rates_by_staff(family)
+    if payout_id is not None:
+        for sid, member in staff_map.items():
+            sid_legacy = legacy.get(sid)
+            old_rate = sid_legacy.get(payout_id) if sid_legacy is not None else None
+            deduct_flag = True if old_rate else member.deduct_payouts
+            rate_val = old_rate if old_rate else stars_out
+            await uow.staff_ledger.record_payout_policy(
+                payout_id, sid, deduct_flag, rate_val, moment
+            )
+        policies = await uow.staff_reports.payout_policies_for_payouts(sent_ids)
     deposits = await uow.staff_ledger.cleared_game_deposits(family)
-    sent = await uow.staff_reports.sent_payouts_for_buyers(family)
-    frozen = await uow.staff_reports.payout_rates_by_staff(family)
-    eligible = _build_eligible_rates(frozen, staff_map, payout_id, stars_out)
+    eligible = _build_eligible_rates(policies, legacy)
     targets = compute_payout_targets(deposits, sent, eligible, moment)
-    for dep in deposits:
-        if dep.link_id is not None:
-            links.setdefault(dep.staff_id, dep.link_id)
+    p_policies = policies.get(payout_id) if payout_id is not None else None
     result: StaffLedger | None = None
-    for sid, member in staff_map.items():
-        freeze = (
-            payout_id is not None and member.deduct_payouts and payout_id not in frozen.get(sid, {})
-        )
-        ctx = _ReconcileCtx(
-            sid, links.get(sid), canonical, trigger_key, payout_id, freeze, stars_out, moment
-        )
+    for sid in staff_map:
+        p_info = p_policies.get(sid) if p_policies is not None else None
+        rate = p_info[1] if (p_info is not None and p_info[0]) else 0
+        pid = payout_id if (p_info is not None and p_info[0]) else None
+        ctx = _ReconcileCtx(sid, canonical, trigger_key, pid, rate, moment)
         out = await _reconcile_staff_member(uow, ctx, family, targets.get(sid, {}))
         if out is not None and (focus_staff_id is None or sid == focus_staff_id):
             result = out
@@ -261,7 +267,7 @@ async def reconcile_game_payouts(
     payout_id: int | None = None,
     now: datetime | None = None,
 ) -> StaffLedger | None:
-    """Reconciles game payout deductions for a buyer family (even if `deduct_payouts` is now off)."""
+    """Reconciles game payout deductions using frozen per-payout policy snapshots."""
     return await _reconcile_family(
         uow, buyer_id, trigger_key, focus_staff_id=staff_id, payout_id=payout_id, now=now
     )
@@ -270,7 +276,7 @@ async def reconcile_game_payouts(
 async def record_game_payout(
     uow: Uow, payout: Payout, now: datetime | None = None
 ) -> StaffLedger | None:
-    """Reconciles game payouts on send (including approved historical guest deposits & «Уже отправил»)."""
+    """Freezes policy & FX snapshots for every affected staff member and reconciles deductions."""
     if payout.amount <= 0 or payout.status != "sent":
         return None
     return await _reconcile_family(
