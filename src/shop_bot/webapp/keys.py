@@ -28,4 +28,3 @@ PHOTO_CACHE = web.AppKey("photo_cache", OrderedDict[int, tuple[float, bytes | No
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)
 IS_ADMIN = web.RequestKey("is_admin", bool)
-ON_SITE = web.RequestKey("on_site", bool)  # the web version's games session (webchat)

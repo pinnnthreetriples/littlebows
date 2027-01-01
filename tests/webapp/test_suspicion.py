@@ -76,11 +76,12 @@ async def test_forged_signatures_are_counted_and_expired_ones_are_not(
 
     await ask("")
     await ask(f"tma {init_data(auth_date=1)}")  # signed by Telegram, only too old
+    await ask("dcs web.7001.9999999999.nonce.1.forged")  # site sessions are not accepted
     assert suspicion._seen == {}
     for _ in range(ENOUGH[UNSIGNED] - 1):
         await ask(f"tma {init_data()}0")
     assert await _report(sessionmaker, bot, config) == ""
-    await ask("dcs web.7001.9999999999.nonce.1.forged")
+    await ask(f"tma {init_data()}0")
     text = await _report(sessionmaker, bot, config)
     assert f"запросы с поддельной подписью Telegram: {ENOUGH[UNSIGNED]}" in text
 
