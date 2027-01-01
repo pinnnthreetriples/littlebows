@@ -38,7 +38,7 @@ from shop_bot.services.staff.reports import (
     PERIOD_LABELS,
     build_csv,
     build_report,
-    fmt_usd,
+    fmt_usd_precise,
     period_since,
 )
 
@@ -118,20 +118,25 @@ async def _send_csv(ctx: Ctx, staff_id: int, period: str) -> Rendered:
     member = await _get_staff(ctx, staff_id)
     now = utc_now()
     since = await period_since(ctx.uow, member.id, period, now, ctx.config.tz)
-    entries = await ctx.uow.staff_reports.entries_for_csv(member.id, since=since)
+    entries, truncated = await ctx.uow.staff_reports.entries_for_csv(member.id, since=since)
     links = {item.id: item.code for item in await ctx.uow.staff.links_of(member.id)}
     await ctx.uow.commit()
     secret = ctx.config.bot_token.get_secret_value()
     data = await asyncio.to_thread(
         build_csv, entries, links, now, ctx.config.tz, reveal_buyers=True, secret=secret
     )
-    filename = f"staff_{member.id}_{period}_{now:%Y-%m-%d}.csv"
+    warn = (
+        f"\n⚠️ Показаны последние {len(entries)} строк — выберите короче период."
+        if truncated
+        else ""
+    )
+    label = PERIOD_LABELS.get(period, period)
     await ctx.bot.send_document(
         ctx.user_id,
-        BufferedInputFile(data, filename=filename),
-        caption=f"Ведомость: {member.name} ({PERIOD_LABELS.get(period, period)}), строк: {len(entries)}",
+        BufferedInputFile(data, filename=f"staff_{member.id}_{period}_{now:%Y-%m-%d}.csv"),
+        caption=f"Ведомость: {member.name} ({label}), строк: {len(entries)}{warn}",
     )
-    screen = await _card(ctx, member.id, period, "📄 Ведомость отправлена выше.")
+    screen = await _card(ctx, member.id, period, f"📄 Ведомость отправлена выше.{warn}")
     screen.fresh = True
     return screen
 
@@ -177,7 +182,9 @@ async def _pay_all_confirm(ctx: Ctx, staff_id: int, token: str) -> Rendered:
         expected_version=expected_ver,
         expected_available=expected_amt,
     )
-    return await _card(ctx, member.id, "pay", f"✅ Выплата {fmt_usd(expected_amt)} зафиксирована.")
+    return await _card(
+        ctx, member.id, "pay", f"✅ Выплата {fmt_usd_precise(expected_amt)} зафиксирована."
+    )
 
 
 async def _confirm_tg(ctx: Ctx, staff_id: int, value: str) -> Rendered:
@@ -279,12 +286,8 @@ async def staff_links_section(ctx: Ctx, data: AdmCb) -> Rendered:
             raise Notice("Ссылка не найдена.")
         if data.action == "toggle":
             link.active = not link.active
-            admin_journal.note(
-                ctx.uow,
-                ctx.user_id,
-                "staff_link",
-                f"{link.code}: {'вкл' if link.active else 'выкл'}",
-            )
+            state = "вкл" if link.active else "выкл"
+            admin_journal.note(ctx.uow, ctx.user_id, "staff_link", f"{link.code}: {state}")
         staff = await _get_staff(ctx, link.staff_id)
         period = data.value if data.value in PERIOD_LABELS else "all"
         report = await build_report(

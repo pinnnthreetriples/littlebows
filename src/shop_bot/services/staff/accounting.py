@@ -8,13 +8,30 @@ from shop_bot.config import Settings
 from shop_bot.db.models.antifraud import LinkedGroup, LinkedMember, UserSignal
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.premium import PremiumPurchase
-from shop_bot.db.models.room import Payout
 from shop_bot.db.models.staff import StaffLedger, StaffMember
 from shop_bot.repos.linked import DIFFERENT
 from shop_bot.repos.staff_ledger import GAME_GOODS, LedgerSpec
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.staff.game_reconcile import (
+    reconcile_game_payouts,
+    record_game_payout,
+)
+
+__all__ = [
+    "BPS_SCALE",
+    "CENT_MICROS",
+    "USD_MICROS",
+    "commission_of",
+    "reconcile_game_payouts",
+    "record_game_payout",
+    "record_invoice_refund",
+    "record_premium_refund",
+    "record_sale",
+    "review_flag_for",
+    "sale_net_micros",
+]
 
 USD_MICROS = 1_000_000
 CENT_MICROS = 10_000
@@ -142,82 +159,6 @@ async def record_sale(
     )
 
 
-def _compute_payout_target(
-    deposits: list[tuple[datetime, int, int, datetime | None]],
-    payouts: list[Payout],
-    stars_out: int,
-    moment: datetime,
-) -> tuple[int, int, datetime | None]:
-    """Order-independent target (deduct_net, deduct_comm, hold_until) over buyer's sent payouts.
-
-    Each sent payout only draws against cleared game deposits made at or before that payout's
-    timestamp, so old free-spin withdrawals never eat future deposits, while mixed deposit rates
-    are weighted proportionally and capped at cumulative attributed deposits.
-    """
-    ded_net, ded_comm = 0, 0
-    for payout in payouts:
-        if payout.amount <= 0:
-            continue
-        p_time = payout.sent_at or payout.created_at or moment
-        elig_net = sum(net for at, net, _, _ in deposits if at <= p_time)
-        elig_comm = sum(comm for at, _, comm, _ in deposits if at <= p_time)
-        rem_net, rem_comm = max(elig_net - ded_net, 0), max(elig_comm - ded_comm, 0)
-        if rem_net <= 0 or rem_comm <= 0:
-            continue
-        take_net = min(payout.amount * stars_out, rem_net)
-        take_comm = min((take_net * rem_comm + rem_net // 2) // rem_net, rem_comm)
-        ded_net += take_net
-        ded_comm += take_comm
-    holds = [h for _, _, _, h in deposits if h is not None and h > moment]
-    all_in_hold = bool(deposits) and len(holds) == len(deposits)
-    return -ded_net, -ded_comm, (max(holds) if all_in_hold else None)
-
-
-async def reconcile_game_payouts(
-    uow: Uow,
-    staff_id: int,
-    buyer_id: int,
-    trigger_key: str,
-    *,
-    payout_id: int | None = None,
-    now: datetime | None = None,
-) -> StaffLedger | None:
-    """Reconciles cumulative game payout deductions for a buyer family against cleared deposits."""
-    staff = await uow.staff.get(staff_id)
-    if staff is None or not staff.deduct_payouts:
-        return None
-    canonical, family = await uow.staff.buyer_family_ids(buyer_id)
-    attr = await uow.staff.attribution(canonical)
-    if attr is None or attr.staff_id != staff_id:
-        return None
-    moment = now or utc_now()
-    _, stars_out, _ = await _rates(uow)
-    deposits = await uow.staff_ledger.cleared_game_deposits(staff_id, family)
-    sent = await uow.staff_ledger.sent_payouts_for_buyers(family)
-    target_net, target_comm, hold_until = _compute_payout_target(deposits, sent, stars_out, moment)
-    cur_net, cur_comm = await uow.staff_ledger.payout_deducts_sum(staff_id, family)
-    delta_net, delta_comm = target_net - cur_net, target_comm - cur_comm
-    if delta_net == 0 and delta_comm == 0:
-        return None
-    return await uow.staff_ledger.append(
-        LedgerSpec(
-            staff_id=staff_id,
-            link_id=attr.link_id,
-            buyer_id=canonical,
-            event_type="payout_deduct",
-            idempotency_key=f"payrec:{staff_id}:{canonical}:{trigger_key}",
-            payout_id=payout_id,
-            goods_kind="game_stars",
-            method="payout",
-            stars_rate_micros=stars_out,
-            net_usd_micros=delta_net,
-            commission_usd_micros=delta_comm,
-            hold_until=hold_until if delta_comm < 0 else None,
-            created_at=moment,
-        )
-    )
-
-
 async def record_invoice_refund(
     uow: Uow, invoice_id: int, now: datetime | None = None, *, note: str = ""
 ) -> StaffLedger | None:
@@ -277,19 +218,4 @@ async def record_premium_refund(
         return None
     return await record_invoice_refund(
         uow, purchase.invoice_id, now, note="возврат премиум-выпуска"
-    )
-
-
-async def record_game_payout(
-    uow: Uow, payout: Payout, now: datetime | None = None
-) -> StaffLedger | None:
-    """Reconciles game payout deductions when a payout is marked sent (including «Уже отправил»)."""
-    if payout.amount <= 0 or payout.status != "sent":
-        return None
-    canonical, _ = await uow.staff.buyer_family_ids(payout.user_id)
-    attr = await uow.staff.attribution(canonical)
-    if attr is None:
-        return None
-    return await reconcile_game_payouts(
-        uow, attr.staff_id, canonical, f"p:{payout.id}", payout_id=payout.id, now=now
     )

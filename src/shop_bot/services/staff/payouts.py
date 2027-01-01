@@ -9,7 +9,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.staff.accounting import USD_MICROS, reconcile_game_payouts
+from shop_bot.services.staff.accounting import reconcile_game_payouts
+from shop_bot.services.staff.reports import fmt_usd_precise
 
 
 async def resolve_review(
@@ -98,7 +99,7 @@ async def pay_salary(
     if entry is None:
         raise Notice("Не удалось записать выплату, попробуйте снова.")
     admin_journal.note(
-        uow, uow.actor, "staff_payout", f"{staff.name}: ${amount_micros / USD_MICROS:.2f}"
+        uow, uow.actor, "staff_payout", f"{staff.name}: {fmt_usd_precise(amount_micros)}"
     )
     return entry
 
@@ -126,6 +127,9 @@ async def manual_adjust(
     if entry is None:
         raise Notice("Не удалось записать корректировку, попробуйте снова.")
     admin_journal.note(
-        uow, uow.actor, "staff_adjust", f"{staff.name}: ${amount_micros / USD_MICROS:+.2f} ({note})"
+        uow,
+        uow.actor,
+        "staff_adjust",
+        f"{staff.name}: {fmt_usd_precise(amount_micros, signed=True)} ({note})",
     )
     return entry

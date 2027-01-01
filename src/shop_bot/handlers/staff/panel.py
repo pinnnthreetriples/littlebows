@@ -136,7 +136,7 @@ def _op_mark(row: CsvRowData, now: datetime) -> str:
 async def _ops_screen(ctx: Ctx, staff: StaffMember, period: str) -> Rendered:
     now = utc_now()
     since = await period_since(ctx.uow, staff.id, period, now, ctx.config.tz)
-    entries = await ctx.uow.staff_reports.entries_for_csv(staff.id, since=since, limit=15)
+    entries, _ = await ctx.uow.staff_reports.entries_for_csv(staff.id, since=since, limit=15)
     secret = ctx.config.bot_token.get_secret_value()
     lines = [f"📋 Последние операции ({PERIOD_LABELS.get(period, period)})"]
     if not entries:
@@ -156,20 +156,27 @@ async def _ops_screen(ctx: Ctx, staff: StaffMember, period: str) -> Rendered:
 async def _send_staff_csv(ctx: Ctx, staff: StaffMember, period: str) -> Rendered:
     now = utc_now()
     since = await period_since(ctx.uow, staff.id, period, now, ctx.config.tz)
-    entries = await ctx.uow.staff_reports.entries_for_csv(staff.id, since=since)
+    entries, truncated = await ctx.uow.staff_reports.entries_for_csv(staff.id, since=since)
     links = {item.id: item.code for item in await ctx.uow.staff.links_of(staff.id)}
     await ctx.uow.commit()
     secret = ctx.config.bot_token.get_secret_value()
     data = await asyncio.to_thread(
         build_csv, entries, links, now, ctx.config.tz, reveal_buyers=False, secret=secret
     )
+    warn = (
+        f"\n⚠️ Выгрузка ограничена {len(entries)} строками — выберите более короткий период."
+        if truncated
+        else ""
+    )
     await ctx.bot.send_document(
         ctx.user_id,
         BufferedInputFile(data, filename=f"my_stats_{period}_{now:%Y-%m-%d}.csv"),
-        caption=f"Выгрузка ({PERIOD_LABELS.get(period, period)}), строк: {len(entries)}",
+        caption=f"Выгрузка ({PERIOD_LABELS.get(period, period)}), строк: {len(entries)}{warn}",
     )
     screen = await _home_screen(ctx, staff, period)
     screen.fresh = True
+    if truncated:
+        screen.text += f"\n{warn}"
     return screen
 
 

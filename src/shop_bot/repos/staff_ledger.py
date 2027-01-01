@@ -8,7 +8,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from shop_bot.db.models.room import Payout
 from shop_bot.db.models.staff import StaffLedger
 
 GAME_GOODS = ("game_tries", "game_stars")
@@ -205,28 +204,33 @@ class StaffLedgerRepo:
             (r[0], int(r[1]), int(r[2]), r[3]) for r in (await self.session.execute(stmt)).all()
         ]
 
-    async def payout_deducts_sum(self, staff_id: int, buyer_ids: list[int]) -> tuple[int, int]:
-        """Current cumulative (net_usd_micros, commission_usd_micros) of payout_deduct rows."""
-        stmt = select(
-            func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
-            func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
-        ).where(
-            StaffLedger.staff_id == staff_id,
-            StaffLedger.buyer_id.in_(buyer_ids),
-            StaffLedger.event_type == "payout_deduct",
-        )
-        r = (await self.session.execute(stmt)).one()
-        return int(r[0]), int(r[1])
-
-    async def sent_payouts_for_buyers(self, buyer_ids: list[int]) -> list[Payout]:
-        """All sent game payouts for `buyer_ids` in chronological order."""
-        when = func.coalesce(Payout.sent_at, Payout.created_at)
+    async def payout_deduct_buckets(
+        self, staff_id: int, buyer_ids: list[int], now: datetime
+    ) -> tuple[list[tuple[datetime, int, int]], tuple[int, int]]:
+        """Held `(hold_until, net, comm)` buckets (latest first) + available `(net, comm)` sum."""
         stmt = (
-            select(Payout)
-            .where(Payout.user_id.in_(buyer_ids), Payout.status == "sent")
-            .order_by(when.asc(), Payout.id.asc())
+            select(
+                StaffLedger.hold_until,
+                func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
+                func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
+            )
+            .where(
+                StaffLedger.staff_id == staff_id,
+                StaffLedger.buyer_id.in_(buyer_ids),
+                StaffLedger.event_type == "payout_deduct",
+            )
+            .group_by(StaffLedger.hold_until)
         )
-        return list((await self.session.scalars(stmt)).all())
+        held: list[tuple[datetime, int, int]] = []
+        avail_net, avail_comm = 0, 0
+        for h_until, net, comm in (await self.session.execute(stmt)).all():
+            if h_until is not None and h_until > now:
+                held.append((h_until, int(net), int(comm)))
+            else:
+                avail_net += int(net)
+                avail_comm += int(comm)
+        held.sort(key=lambda item: item[0], reverse=True)
+        return held, (avail_net, avail_comm)
 
     async def pending_reviews_count(self, staff_id: int) -> int:
         stmt = (

@@ -6,7 +6,13 @@ from shop_bot.handlers.admin.stats import GOODS
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.repos.staff_ledger import Balances
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.staff.reports import PERIOD_LABELS, StaffReport, fmt_bps, fmt_usd
+from shop_bot.services.staff.reports import (
+    PERIOD_LABELS,
+    StaffReport,
+    fmt_bps,
+    fmt_usd,
+    fmt_usd_precise,
+)
 
 SECTION = "staff"
 LINK_SECTION = "staff_lnk"
@@ -153,10 +159,11 @@ def staff_card_panel(
 
 
 def pay_confirm_panel(staff: StaffMember, amount_micros: int, *, note: str = "") -> Rendered:
+    shown = fmt_usd_precise(amount_micros)
     text = (
         f"💵 Подтверждение записи внешней выплаты\n\n"
         f"Сотрудник: {staff.name}\n"
-        f"Сумма к фиксации: {fmt_usd(amount_micros)}\n\n"
+        f"Сумма к фиксации: {shown}\n\n"
         "Кнопка только фиксирует факт внешней выплаты в учёте (перевод денег вы делаете отдельно). "
         "Если баланс изменился — бот попросит подтвердить новую сумму."
     )
@@ -166,7 +173,7 @@ def pay_confirm_panel(staff: StaffMember, amount_micros: int, *, note: str = "")
     rows: Rows = [
         [
             cb(
-                f"✅ Зафиксировать {fmt_usd(amount_micros)}",
+                f"✅ Зафиксировать {shown}",
                 stf("payok", staff.id, value=token),
                 "success",
             )

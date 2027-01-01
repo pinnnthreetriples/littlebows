@@ -111,37 +111,47 @@ async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: s
     _SIGNAL_SEEN[key] = now_mono
 
 
-def _claim_launch(who: WebUser) -> bool:
-    if not who.start_param:
-        return False
-    key = (who.id, who.start_param.lower(), who.auth_date)
-    if key in _LAUNCH_SEEN:
-        return False
+def _launch_key(who: WebUser, param: str) -> tuple[int, str, int]:
+    return (who.id, param.lower(), who.auth_date)
+
+
+def _mark_launch_seen(who: WebUser, param: str) -> None:
     if len(_LAUNCH_SEEN) >= SIGNAL_CACHE_MAX:
         _LAUNCH_SEEN.clear()
-    _LAUNCH_SEEN.add(key)
-    return True
+    _LAUNCH_SEEN.add(_launch_key(who, param))
 
 
 async def _newcomer(uow: Uow, who: WebUser) -> User:
     """The game's first requests come together: each finds no record, and only one can add it."""
+    param = who.start_param
+    need_attr = bool(param and _launch_key(who, param) not in _LAUNCH_SEEN)
     try:
         record, new = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
-        if who.start_param and _claim_launch(who):
-            await attribute_entry(uow, who.id, who.start_param, is_new_user=new, channel="webapp")
+        if param and need_attr:
+            await attribute_entry(uow, who.id, param, is_new_user=new, channel="webapp")
         await uow.commit()
     except IntegrityError:
         await uow.rollback()
         record = await uow.users.get(who.id)
         if record is None:
             raise
+        if param and need_attr and await uow.staff.attribution(who.id) is None:
+            await attribute_entry(uow, who.id, param, is_new_user=True, channel="webapp")
+            await uow.commit()
+            _mark_launch_seen(who, param)
+        return record
+    if param and need_attr:
+        _mark_launch_seen(who, param)
     return record
 
 
 async def _returning_launch(uow: Uow, who: WebUser) -> None:
-    if who.start_param and _claim_launch(who):
-        await attribute_entry(uow, who.id, who.start_param, is_new_user=False, channel="webapp")
-        await uow.commit()
+    param = who.start_param
+    if not param or _launch_key(who, param) in _LAUNCH_SEEN:
+        return
+    await attribute_entry(uow, who.id, param, is_new_user=False, channel="webapp")
+    await uow.commit()
+    _mark_launch_seen(who, param)
 
 
 @web.middleware

@@ -96,6 +96,22 @@ def fmt_usd_exact(micros: int) -> str:
     return f"{sign}{val // USD_MICROS}.{val % USD_MICROS:06d}"
 
 
+def fmt_usd_precise(micros: int, *, signed: bool = False) -> str:
+    """Exact UI amount: 2 decimals for whole cents, 6 decimals when sub-cent micros exist."""
+    if micros % 10_000 == 0:
+        return fmt_usd(micros, signed=signed)
+    sign = "-" if micros < 0 else ("+" if signed and micros > 0 else "")
+    val = abs(micros)
+    return f"{sign}${val // USD_MICROS}.{val % USD_MICROS:06d}"
+
+
+def fmt_cents(cents: int) -> str:
+    """Signed integer cents formatted without Python negative floor-division bugs."""
+    sign = "-" if cents < 0 else ""
+    val = abs(cents)
+    return f"{sign}{val // 100}.{val % 100:02d}"
+
+
 def fmt_bps(bps: int) -> str:
     return f"{bps // 100}%" if bps % 100 == 0 else f"{bps / 100:.2f}%"
 
@@ -196,7 +212,7 @@ def _owner_row(row: CsvRowData, links: dict[int, str], now: datetime, tz: ZoneIn
         row.goods_kind,
         row.method,
         row.gross_stars,
-        f"{row.gross_cents // 100}.{row.gross_cents % 100:02d}" if row.gross_cents else "",
+        fmt_cents(row.gross_cents) if row.gross_cents else "",
         row.stars_rate_micros or "",
         row.fee_bps or "",
         fmt_usd_exact(row.net_usd_micros),

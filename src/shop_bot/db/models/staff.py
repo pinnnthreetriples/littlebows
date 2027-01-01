@@ -105,6 +105,7 @@ class StaffLedger(Base):
         Index("ix_staff_ledger_staff_created", "staff_id", "created_at"),
         Index("ix_staff_ledger_staff_hold", "staff_id", "hold_until"),
         Index("ix_staff_ledger_buyer_kind", "buyer_id", "event_type"),
+        Index("ix_staff_ledger_parent", "parent_entry_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -38,6 +38,10 @@ class AttributedBuyer:
     banned: bool
 
 
+def _date_bounds(col, since: datetime | None, until: datetime | None) -> list:
+    return [*([] if since is None else [col >= since]), *([] if until is None else [col < until])]
+
+
 def _linked_exists():
     return exists(
         select(1)
@@ -50,18 +54,59 @@ def _linked_exists():
     )
 
 
-def _canon_sale_exists():
-    return exists(
-        select(1)
+def _cohort_buyers_subquery(staff_id: int | None):
+    stmt = (
+        select(
+            StaffLedger.staff_id.label("staff_id"),
+            func.coalesce(WebGuest.merged_into, StaffLedger.buyer_id).label("buyer_id"),
+        )
         .select_from(StaffLedger)
         .outerjoin(WebGuest, WebGuest.id == StaffLedger.buyer_id)
-        .where(
-            StaffLedger.staff_id == UserAttribution.staff_id,
-            StaffLedger.event_type == "sale",
-            StaffLedger.review_state != "rejected",
-            func.coalesce(WebGuest.merged_into, StaffLedger.buyer_id) == UserAttribution.user_id,
+        .where(StaffLedger.event_type == "sale", StaffLedger.review_state != "rejected")
+    )
+    if staff_id is not None:
+        stmt = stmt.where(StaffLedger.staff_id == staff_id)
+    return stmt.distinct().subquery()
+
+
+def _traffic_queries(
+    staff_id: int | None, link_id: int | None, since: datetime | None, until: datetime | None
+):
+    click_q = select(LinkClick.kind, func.count()).join(
+        StaffLink, StaffLink.id == LinkClick.link_id
+    )
+    buyers = _cohort_buyers_subquery(staff_id)
+    attr_q = (
+        select(
+            func.count(),
+            func.coalesce(func.sum(case((buyers.c.buyer_id.is_not(None), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((User.blocked.is_(True), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((User.banned.is_(True), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((_linked_exists(), 1), else_=0)), 0),
+        )
+        .select_from(UserAttribution)
+        .join(User, User.id == UserAttribution.user_id)
+        .outerjoin(
+            buyers,
+            (buyers.c.staff_id == UserAttribution.staff_id)
+            & (buyers.c.buyer_id == UserAttribution.user_id),
         )
     )
+    click_conds = [
+        *([] if staff_id is None else [StaffLink.staff_id == staff_id]),
+        *([] if link_id is None else [LinkClick.link_id == link_id]),
+        *_date_bounds(LinkClick.created_at, since, until),
+    ]
+    attr_conds = [
+        *([] if staff_id is None else [UserAttribution.staff_id == staff_id]),
+        *([] if link_id is None else [UserAttribution.link_id == link_id]),
+        *_date_bounds(UserAttribution.attributed_at, since, until),
+    ]
+    if click_conds:
+        click_q = click_q.where(*click_conds)
+    if attr_conds:
+        attr_q = attr_q.where(*attr_conds)
+    return click_q.group_by(LinkClick.kind), attr_q
 
 
 class StaffRepo:
@@ -201,46 +246,14 @@ class StaffRepo:
         since: datetime | None = None,
         until: datetime | None = None,
     ) -> TrafficCounts:
-        click_q = select(LinkClick.kind, func.count()).join(
-            StaffLink, StaffLink.id == LinkClick.link_id
-        )
-        attr_q = (
-            select(
-                func.count(),
-                func.coalesce(func.sum(case((_canon_sale_exists(), 1), else_=0)), 0),
-                func.coalesce(func.sum(case((User.blocked.is_(True), 1), else_=0)), 0),
-                func.coalesce(func.sum(case((User.banned.is_(True), 1), else_=0)), 0),
-                func.coalesce(func.sum(case((_linked_exists(), 1), else_=0)), 0),
-            )
-            .select_from(UserAttribution)
-            .join(User, User.id == UserAttribution.user_id)
-        )
-        if staff_id is not None:
-            click_q = click_q.where(StaffLink.staff_id == staff_id)
-            attr_q = attr_q.where(UserAttribution.staff_id == staff_id)
-        if link_id is not None:
-            click_q = click_q.where(LinkClick.link_id == link_id)
-            attr_q = attr_q.where(UserAttribution.link_id == link_id)
-        if since is not None:
-            click_q = click_q.where(LinkClick.created_at >= since)
-            attr_q = attr_q.where(UserAttribution.attributed_at >= since)
-        if until is not None:
-            click_q = click_q.where(LinkClick.created_at < until)
-            attr_q = attr_q.where(UserAttribution.attributed_at < until)
-        clicks = {
-            k: int(n)
-            for k, n in (await self.session.execute(click_q.group_by(LinkClick.kind))).all()
-        }
-        row = (await self.session.execute(attr_q)).one()
+        click_q, attr_q = _traffic_queries(staff_id, link_id, since, until)
+        clicks = {k: int(n) for k, n in (await self.session.execute(click_q)).all()}
+        r = (await self.session.execute(attr_q)).one()
         return TrafficCounts(
-            clicks_new=clicks.get("new", 0),
-            clicks_returning=clicks.get("returning", 0),
-            web_visits=clicks.get("visit", 0),
-            attributed=int(row[0] or 0),
-            cohort_buyers=int(row[1] or 0),
-            blocked=int(row[2] or 0),
-            banned=int(row[3] or 0),
-            linked=int(row[4] or 0),
+            clicks.get("new", 0),
+            clicks.get("returning", 0),
+            clicks.get("visit", 0),
+            *(int(v or 0) for v in r),
         )
 
     async def recent_buyers(
@@ -280,14 +293,7 @@ class StaffRepo:
         ).all()
         return total, [
             AttributedBuyer(
-                user_id=int(r[0]),
-                username=r[1],
-                first_name=str(r[2] or ""),
-                link_code=str(r[3]),
-                channel=str(r[4]),
-                attributed_at=r[5],
-                blocked=bool(r[6]),
-                banned=bool(r[7]),
+                int(r[0]), r[1], str(r[2] or ""), str(r[3]), str(r[4]), r[5], bool(r[6]), bool(r[7])
             )
             for r in rows
         ]

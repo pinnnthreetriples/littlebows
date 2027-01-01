@@ -234,7 +234,8 @@ async def test_p1_5_admin_excluded_without_posthog_and_p2_checks(uow: Uow) -> No
     rep = await build_report(uow, staff, "all", T0, TZ)
     assert rep.traffic.linked == 0 and rep.money.sales_count == 2
     await manual_adjust(uow, staff.id, USD_MICROS, "Возврат @buyer 555000333", now=T0)
-    rows = await uow.staff_reports.entries_for_csv(staff.id)
+    rows, truncated = await uow.staff_reports.entries_for_csv(staff.id)
+    assert not truncated
     staff_csv = build_csv(
         rows, {link.id: link.code}, T0, TZ, reveal_buyers=False, secret=TEST_TOKEN
     ).decode("utf-8-sig")

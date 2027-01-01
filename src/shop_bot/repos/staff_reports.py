@@ -3,11 +3,16 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from shop_bot.db.models.room import Payout
 from shop_bot.db.models.staff import StaffLedger
 from shop_bot.db.models.web_chat import WebGuest
+from shop_bot.repos.staff_ledger import GAME_GOODS
+
+CSV_LIMIT = 50_000
 
 
 @dataclass(frozen=True)
@@ -147,9 +152,9 @@ class StaffReportsRepo:
         return {str(k): (int(net), int(comm)) for k, net, comm in rows if k}
 
     async def entries_for_csv(
-        self, staff_id: int, *, since: datetime | None = None, limit: int = 50_000
-    ) -> list[CsvRowData]:
-        """Lightweight tuple query with canonical buyer ID resolved via WebGuest.merged_into."""
+        self, staff_id: int, *, since: datetime | None = None, limit: int = CSV_LIMIT
+    ) -> tuple[list[CsvRowData], bool]:
+        """Lightweight tuple query with canonical buyer ID and explicit truncation flag."""
         canon = func.coalesce(WebGuest.merged_into, StaffLedger.buyer_id)
         stmt = (
             select(
@@ -183,5 +188,56 @@ class StaffReportsRepo:
         )
         if since is not None:
             stmt = stmt.where(StaffLedger.created_at >= since)
-        stmt = stmt.order_by(StaffLedger.created_at.desc(), StaffLedger.id.desc()).limit(limit)
-        return [CsvRowData(*r) for r in (await self.session.execute(stmt)).all()]
+        stmt = stmt.order_by(StaffLedger.created_at.desc(), StaffLedger.id.desc()).limit(limit + 1)
+        rows = [CsvRowData(*r) for r in (await self.session.execute(stmt)).all()]
+        return rows[:limit], len(rows) > limit
+
+    async def sent_payouts_for_buyers(self, buyer_ids: list[int]) -> list[Payout]:
+        """All sent game payouts for `buyer_ids` in chronological order."""
+        when = func.coalesce(Payout.sent_at, Payout.created_at)
+        stmt = (
+            select(Payout)
+            .where(Payout.user_id.in_(buyer_ids), Payout.status == "sent")
+            .order_by(when.asc(), Payout.id.asc())
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def payout_rates_for_buyers(self, staff_id: int, buyer_ids: list[int]) -> dict[int, int]:
+        """Earliest frozen `stars_rate_micros` recorded per `payout_id` for `(staff_id, buyers)`."""
+        stmt = (
+            select(StaffLedger.payout_id, StaffLedger.stars_rate_micros)
+            .where(
+                StaffLedger.staff_id == staff_id,
+                StaffLedger.buyer_id.in_(buyer_ids),
+                StaffLedger.event_type == "payout_deduct",
+                StaffLedger.payout_id.is_not(None),
+                StaffLedger.stars_rate_micros > 0,
+            )
+            .order_by(StaffLedger.id.asc())
+        )
+        rates: dict[int, int] = {}
+        for pid, rate in (await self.session.execute(stmt)).all():
+            if pid is not None:
+                rates.setdefault(int(pid), int(rate))
+        return rates
+
+    async def has_flagged_game_deposit(self, staff_id: int, buyer_ids: list[int]) -> bool:
+        """True if the buyer family has an unrefunded game deposit still awaiting review."""
+        child = aliased(StaffLedger)
+        has_refund = exists(
+            select(1).where(child.parent_entry_id == StaffLedger.id, child.event_type == "refund")
+        )
+        stmt = (
+            select(StaffLedger.id)
+            .where(
+                StaffLedger.staff_id == staff_id,
+                StaffLedger.buyer_id.in_(buyer_ids),
+                StaffLedger.event_type == "sale",
+                StaffLedger.goods_kind.in_(GAME_GOODS),
+                StaffLedger.review_flag != "",
+                StaffLedger.review_state == "",
+                ~has_refund,
+            )
+            .limit(1)
+        )
+        return (await self.session.scalar(stmt)) is not None
