@@ -22,6 +22,7 @@ NEVER_DELETED = (
     "star_moves",
     "tariff_purchases",
     "try_key_moves",
+    "staff_ledger",
 )
 # Only the balance columns: any other change of a row works, even of one that is wrong already.
 _WRITES = {"insert": "INSERT", "update": f"UPDATE OF {', '.join(BALANCES)}"}

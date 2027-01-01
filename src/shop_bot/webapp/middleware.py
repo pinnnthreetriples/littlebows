@@ -16,6 +16,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.staff.attribution import attribute_entry
 from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
@@ -112,7 +113,9 @@ async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: s
 async def _newcomer(uow: Uow, who: WebUser) -> User:
     """The game's first requests come together: each finds no record, and only one can add it."""
     try:
-        record, _ = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
+        record, new = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
+        if who.start_param:
+            await attribute_entry(uow, who.id, who.start_param, is_new_user=new, channel="webapp")
         await uow.commit()
     except IntegrityError:
         await uow.rollback()

@@ -33,6 +33,8 @@ from shop_bot.handlers.admin import (  # noqa: F401
     screen_media,
     screens,
     settings,
+    staff,
+    staff_inputs,
     stars_pool,
     stats,
     stats_came,

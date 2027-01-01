@@ -31,6 +31,7 @@ from shop_bot.services.messenger import SendFailed, Unreachable, send_screen
 from shop_bot.services.notify import to_admins, to_client, who
 from shop_bot.services.promo import consume
 from shop_bot.services.purchases import KINDS
+from shop_bot.services.staff.accounting import record_sale
 from shop_bot.services.video_delivery import DeliveryPending
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,9 @@ async def payment_effects(uow: Uow, invoice: Invoice) -> bool:
     caller commits."""
     if invoice.kind == "video":
         await uow.video_starter.freeze(invoice.user_id)
-    return await consume(uow, invoice, utc_now())
+    ok = await consume(uow, invoice, utc_now())
+    await record_sale(uow, invoice)
+    return ok
 
 
 async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:

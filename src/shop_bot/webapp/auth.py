@@ -27,6 +27,7 @@ class WebUser:
     first_name: str
     username: str | None
     language_code: str | None
+    start_param: str | None = None
 
 
 def _signature(fields: dict[str, str], bot_token: str) -> str:
@@ -35,7 +36,7 @@ def _signature(fields: dict[str, str], bot_token: str) -> str:
     return hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
 
 
-def _user(raw: str | None) -> WebUser:
+def _user(raw: str | None, start_param: str | None = None) -> WebUser:
     try:
         data = json.loads(raw or "")
         return WebUser(
@@ -43,6 +44,7 @@ def _user(raw: str | None) -> WebUser:
             first_name=str(data.get("first_name") or "")[:128],
             username=data.get("username") or None,
             language_code=data.get("language_code") or None,
+            start_param=start_param or None,
         )
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise InitDataError("no user in initData") from error
@@ -67,4 +69,4 @@ def validate_init_data(
         raise InitDataError("no auth_date") from error
     if age > max_age or age < -FUTURE_SKEW_SECONDS:
         raise InitDataError("expired")
-    return _user(fields.get("user"))
+    return _user(fields.get("user"), fields.get("start_param"))

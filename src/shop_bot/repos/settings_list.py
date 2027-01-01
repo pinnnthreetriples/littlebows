@@ -185,6 +185,10 @@ KNOWN = (
     Known("tariffs_seeded", SWITCH),
     Known("visits_since", MOMENT),
     Known("day_visits_since", MOMENT),
+    # Staff links & payroll accounting (services/staff/accounting.py)
+    Known("staff_stars_in_micros", NUMBER, "13000", 1_000, 100_000),
+    Known("staff_stars_out_micros", NUMBER, "15000", 1_000, 100_000),
+    Known("staff_crypto_fee_bps", NUMBER, "300", 0, 2_000),
 )
 ID_FOLLOWS = (":", "_")
 NAMES = {line.name: line for line in KNOWN if not line.name.endswith(ID_FOLLOWS)}

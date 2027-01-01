@@ -33,6 +33,7 @@ PREMIUM_SALES = "Продажи премиума переключает толь
 REFUNDS = "Отмечать возвраты обработанными может только главный админ."
 REELS = "Барабаны меняет только главный админ."
 DISCOUNT = "Скидку больше 50% даёт только главный админ."
+STAFF = "Сотрудниками, ссылками и расчётом ЗП управляет только главный админ."
 DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code or a prize
 
 # A section of the panel -> the refusal of all of it, or of these actions only.
@@ -43,6 +44,8 @@ SECTIONS: dict[str, str | dict[str, str]] = {
     "starspool": STARS_POOL,
     "cloud": CLOUD,
     "admins": admins.MAIN_ONLY,
+    "staff": STAFF,
+    "staff_lnk": STAFF,
     "settings": {"stars_bot": STARS_BOT},  # and the actions on a key of SETTINGS
     "video_prices": {"set": PRICES},
     "tariffs": {"stars": PRICES, "cents": PRICES},
@@ -90,6 +93,22 @@ INPUTS: dict[str, str] = {
     "reel_new_amount": REELS,
     "reel_new_weight": REELS,
     "reel_new_paid": REELS,
+    **dict.fromkeys(
+        (
+            "staff_add",
+            "staff_tg",
+            "staff_rate_shop",
+            "staff_rate_games",
+            "staff_hold",
+            "staff_chold",
+            "staff_window",
+            "staff_link_add",
+            "staff_payout",
+            "staff_adjust",
+            "staff_fx",
+        ),
+        STAFF,
+    ),
 }
 # A setting changed in «⚙️ Настройки» (by a button or a typed answer) -> its refusal.
 SETTINGS: dict[str, str] = dict.fromkeys(

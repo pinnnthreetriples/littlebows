@@ -25,6 +25,7 @@ from shop_bot.services import admin_alerts, admins
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notify import who
 from shop_bot.services.purchases import KINDS
+from shop_bot.services.staff.accounting import record_invoice_refund
 from shop_bot.services.stars_paid import RETRY_DELAYS, retrying
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> AdminAl
             if invoice is not None:  # the plays on its tries are paid for no more
                 fell = spent - await uow.gifts.spent(invoice.user_id)
                 await uow.reels.spins.give_back(invoice.user_id, fell)
+                await record_invoice_refund(uow, invoice.id, note="возврат Stars")
             player = payment.payer_id if invoice is None else invoice.user_id
             if player is not None:
                 report += await _stop_payouts(uow, player)

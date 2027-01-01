@@ -55,6 +55,12 @@ ACTIONS = {
     "video_delete": "удалено видео из канала",
     "deleter_connect": "подключён аккаунт для удаления",
     "deleter_disconnect": "отключён аккаунт для удаления",
+    "staff_add": "добавлен сотрудник",
+    "staff_edit": "изменён сотрудник",
+    "staff_link": "ссылка сотрудника",
+    "staff_payout": "выплата зарплаты сотруднику",
+    "staff_adjust": "корректировка баланса сотрудника",
+    "staff_review": "проверка начисления сотрудника",
 }
 
 Show = Callable[[str], str]
@@ -155,6 +161,9 @@ SETTINGS: dict[str, tuple[str, Show | None]] = {
     "newbie_ping_luck_discount": ("Сообщение «открыл, но не крутил»", _switch),
     "newbie_ping_left_try": ("Сообщение «осталась попытка»", _switch),
     "newbie_ping_burns": ("Сообщение «скидка сгорит»", _switch),
+    "staff_stars_in_micros": ("ЗП: курс входа 1 ⭐ (микро-$)", _plain),
+    "staff_stars_out_micros": ("ЗП: курс вывода 1 ⭐ (микро-$)", _plain),
+    "staff_crypto_fee_bps": ("ЗП: комиссия CryptoBot (bps)", _plain),
 }
 # Kept by the bot itself, though an admin's press may write them too.
 SILENT = frozenset({"stoploss_factor", "stoploss_at"})

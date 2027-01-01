@@ -68,6 +68,8 @@ async def summary(ctx: Ctx) -> str:
 @section("menu")
 async def main_menu(ctx: Ctx, data: AdmCb) -> Rendered:
     rows: Rows = [[cb(label, adm(sec)) for label, sec in row] for row in MENU]
+    if admins.is_main(ctx.config, ctx.user_id):
+        rows[-1].append(cb("🤝 Сотрудники", adm("staff")))
     rows.append([cb("🏠 Открыть магазин", NavCb(key="main").pack(), "primary")])
     return panel(await summary(ctx), rows, top=True)
 
