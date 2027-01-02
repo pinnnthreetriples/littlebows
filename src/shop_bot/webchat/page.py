@@ -140,8 +140,9 @@ async def asset(request: web.Request) -> web.FileResponse:
     return file_response(path)
 
 
-async def to_page(_request: web.Request) -> web.Response:
-    raise web.HTTPFound("/w/")
+async def to_page(request: web.Request) -> web.Response:
+    query = f"?{request.query_string}" if request.query_string else ""
+    raise web.HTTPFound(f"/w/{query}")
 
 
 def add_routes(app: web.Application) -> None:

@@ -13,6 +13,7 @@ INSTEAD = {
     "User": "uow.wallet.change / add_keys / take_key, uow.users.add_tries / take_try / take_tries",
     "StarMove": "uow.wallet.change: it writes the balance and its ledger row together",
     "TryKeyMove": "the doors of the keys and tries (see User): they write the row themselves",
+    "StaffLedger": "uow.staff_ledger.append: the single append-only door for staff payroll",
     "Invoice": "checkout.open_invoice to make one, uow.invoices.claim to move its status",
     "StarsPayment": "stars_paid.save to record one, uow.stars_payments.claim to settle it",
     "PromoCode": "uow.promos.issue for a personal code, uow.promos.consume / release for its uses",
@@ -33,6 +34,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "User.*": {"repos/users.py": "the door: one of the two columns of tries"},
     "StarMove.amount": {"repos/wallet.py": "the door"},
     "TryKeyMove.amount": {"repos/try_key_moves.py": "the door"},
+    "StaffLedger.commission_usd_micros": {"repos/staff_ledger.py": "the door"},
     "Invoice.status": {
         "repos/invoices.py": "the door",
         "services/checkout.py": "a free purchase is made paid",

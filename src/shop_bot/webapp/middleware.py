@@ -16,6 +16,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.staff.attribution import attribute_launch
 from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
@@ -36,6 +37,7 @@ SIGNAL_PATHS = frozenset(
 SIGNAL_TTL = 3600.0  # refresh one (user, ip, ua) signal in SQLite at most once an hour
 SIGNAL_CACHE_MAX = 10_000
 _SIGNAL_SEEN: dict[tuple[int, str, str], float] = {}
+_LAUNCH_SEEN: set[tuple[int, str, int]] = set()
 UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
 FAILED = mark("Что-то пошло не так, попробуй ещё раз")
@@ -109,17 +111,54 @@ async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: s
     _SIGNAL_SEEN[key] = now_mono
 
 
+def _launch_key(who: WebUser, param: str) -> tuple[int, str, int]:
+    return (who.id, param.lower(), who.auth_date)
+
+
+def _launch_dedup_key(who: WebUser, param: str) -> str:
+    return f"tma:{who.id}:{param.lower()}:{who.auth_date}"
+
+
+def _mark_launch_seen(who: WebUser, param: str) -> None:
+    if len(_LAUNCH_SEEN) >= SIGNAL_CACHE_MAX:
+        _LAUNCH_SEEN.clear()
+    _LAUNCH_SEEN.add(_launch_key(who, param))
+
+
 async def _newcomer(uow: Uow, who: WebUser) -> User:
     """The game's first requests come together: each finds no record, and only one can add it."""
+    param = who.start_param
+    need_attr = bool(param and _launch_key(who, param) not in _LAUNCH_SEEN)
+    dedup = _launch_dedup_key(who, param) if param else None
     try:
-        record, _ = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
+        record, new = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
+        if param and need_attr and dedup:
+            await attribute_launch(uow, who.id, param, is_new_user=new, dedup_key=dedup)
         await uow.commit()
     except IntegrityError:
         await uow.rollback()
         record = await uow.users.get(who.id)
         if record is None:
             raise
+        if param and need_attr and dedup and await uow.staff.attribution(who.id) is None:
+            await attribute_launch(uow, who.id, param, is_new_user=True, dedup_key=dedup)
+            await uow.commit()
+            _mark_launch_seen(who, param)
+        return record
+    if param and need_attr:
+        _mark_launch_seen(who, param)
     return record
+
+
+async def _returning_launch(uow: Uow, who: WebUser) -> None:
+    param = who.start_param
+    if not param or _launch_key(who, param) in _LAUNCH_SEEN:
+        return
+    await attribute_launch(
+        uow, who.id, param, is_new_user=False, dedup_key=_launch_dedup_key(who, param)
+    )
+    await uow.commit()
+    _mark_launch_seen(who, param)
 
 
 @web.middleware
@@ -142,6 +181,8 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
         record = await uow.users.get(web_user.id)
         if record is None:
             record = await _newcomer(uow, web_user)
+        else:
+            await _returning_launch(uow, web_user)
         with using(record.lang or guess(web_user.language_code)):
             if record.blocked or (record.banned and not is_admin):
                 message = t(admins.BLOCKED)

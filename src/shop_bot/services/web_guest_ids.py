@@ -8,7 +8,7 @@ from shop_bot.db.models.discounts import PersonalDiscount
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 
-BY_HAND = ("promo_codes.owner_id",)  # moved by `move_codes`
+BY_HAND = ("promo_codes.owner_id", "user_attributions.user_id")  # moved by hand on merge
 
 _ADMIN = "an admin's id: admins act in the bot, not as a guest of the site"
 _NOT_A_PERSON = "not a person's id"
@@ -30,6 +30,13 @@ NOT_MOVED = {
     "reel_spins.prize_id": _NOT_A_PERSON,
     "room_spins.prize_id": _NOT_A_PERSON,
     "video_peeks.size": _NOT_A_PERSON,
+    "staff_members.telegram_id": "an employee's own Telegram account, not a site guest",
+    "staff_ledger.buyer_id": "immutable payroll audit trail; reversals look up by invoice_id",
+    "staff_ledger.invoice_id": _NOT_A_PERSON,
+    "staff_ledger.payout_id": _NOT_A_PERSON,
+    "staff_payout_policies.payout_id": _NOT_A_PERSON,
+    "staff_ledger.net_usd_micros": _NOT_A_PERSON,
+    "staff_ledger.commission_usd_micros": _NOT_A_PERSON,
 }
 
 

@@ -127,7 +127,7 @@ async def check_view(ctx: Ctx) -> Rendered:
             raise Notice(t(NOT_YET))
         throttle.cooldown("pay_check", ctx.user_id)
         try:
-            done = await check_crypto(ctx.uow, client, invoice)
+            done = await check_crypto(ctx.uow, client, invoice, config=ctx.config)
         except PaymentError as error:
             raise Notice(t(SILENT)) from error
         if done in (None, "unknown"):

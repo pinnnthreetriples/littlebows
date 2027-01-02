@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-from shop_bot.handlers.admin import game_ask, stars_pool, video_prices, video_starter
+from shop_bot.handlers.admin import game_ask, staff_inputs, stars_pool, video_prices, video_starter
 from shop_bot.handlers.admin import settings as settings_panel
 from shop_bot.repos import settings
 from shop_bot.repos.settings import DEFAULTS, int_of
@@ -52,6 +52,9 @@ WRITERS: dict[str, tuple[int, int]] = {
     **dict.fromkeys(caps.KEYS.values(), (0, editor.CAP_MAX)),
     **reels.SETTINGS,
     "luck_reminder_hour": (min(editor.HOURS), max(editor.HOURS)),
+    "staff_stars_in_micros": staff_inputs.STARS_FX_BOUNDS,
+    "staff_stars_out_micros": staff_inputs.STARS_FX_BOUNDS,
+    "staff_crypto_fee_bps": staff_inputs.CRYPTO_FEE_BOUNDS,
 }
 # Numbers nothing in the bot writes: only their defaults, or a row put in by hand.
 UNWRITTEN = {

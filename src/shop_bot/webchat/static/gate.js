@@ -14,6 +14,19 @@ let begin = null; // and starts the bot for a new guest
 let greeted = null; // settles once the bot's name and the key of «я не робот» are here
 let botUrl = "https://t.me/"; // the bot in Telegram, once the hello names it
 const GUESTS_FROM = 2 ** 52; // services/identity.py: the ids of the site's guests begin here
+const REF_KEY = "lb.web.ref";
+
+function readRef() {
+  const kept = sessionStorage.getItem(REF_KEY) || "";
+  if (kept) return kept;
+  const raw = new URLSearchParams(location.search).get("ref") || "";
+  const clean = raw.trim().toLowerCase();
+  if (/^[a-z0-9][a-z0-9_-]{1,31}$/.test(clean)) {
+    sessionStorage.setItem(REF_KEY, clean);
+    return clean;
+  }
+  return "";
+}
 
 // XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
 function shape(raw) {
@@ -69,7 +82,11 @@ async function check() {
 }
 
 async function start() {
-  const done = await working($("gate-start"), async () => signIn("guest", await check(), ERRORS));
+  const done = await working($("gate-start"), async () => {
+    const ref = readRef();
+    const payload = { ...(await check()), ...(ref ? { ref } : {}) };
+    return signIn("guest", payload, ERRORS);
+  });
   if (done && !done.me) await begin(); // with `me` the server has started the bot already
 }
 
@@ -112,7 +129,9 @@ function carried() {
 // Asked at every load all the same: the server counts the site's openings by it. It is waited
 // for only if the page came without the bot's name.
 async function hello() {
-  const { status, data } = await call("hello");
+  const ref = readRef();
+  const path = ref ? `hello?ref=${encodeURIComponent(ref)}` : "hello";
+  const { status, data } = await call(path);
   if (status === 200) greet(data);
 }
 
@@ -123,7 +142,8 @@ function greet(data) {
     $("gate-title").removeAttribute("data-t"); // the bot's name, in every language
     $("gate-title").textContent = data.title;
   }
-  botUrl = `https://t.me/${data.bot}`;
+  const ref = readRef();
+  botUrl = ref ? `https://t.me/${data.bot}?start=${encodeURIComponent(ref)}` : `https://t.me/${data.bot}`;
   const link = $("gate-bot");
   link.href = botUrl;
   link.hidden = false;

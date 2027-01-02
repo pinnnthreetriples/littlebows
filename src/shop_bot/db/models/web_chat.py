@@ -37,7 +37,7 @@ class WebGuest(Base):
     __tablename__ = "web_guests"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-    merged_into: Mapped[int | None] = mapped_column(BigInteger)
+    merged_into: Mapped[int | None] = mapped_column(BigInteger, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     merged_at: Mapped[datetime | None] = mapped_column(DateTime)
 

@@ -12,12 +12,13 @@ from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
 from shop_bot.services.seed_web import PLAY_KEY as WEB_PLAY
+from shop_bot.services.staff.attribution import attribute_entry
 from shop_bot.services.videos import CONFIRM
 from shop_bot.services.web_guests import PLAY_PREFIX, PLAY_START, Merged, adopted, guest_of, merge
 from shop_bot.services.web_guests import PREFIX as GUEST_LINK
 
 
-async def _register(ctx: Ctx, message: Message, args: str, via: str = "") -> User:
+async def _register(ctx: Ctx, message: Message, args: str, via: str = "") -> tuple[User, bool]:
     """The player's row, made at his first /start with the link's tag as his source. `via`: the kind of a
     link the bot handles itself (its tag is not stored), the analytics source of a player who has none."""
     user = message.from_user
@@ -27,19 +28,21 @@ async def _register(ctx: Ctx, message: Message, args: str, via: str = "") -> Use
         (user.first_name if user else "")[:128],
         args or None,
     )
+    if args and message.chat.type == "private":
+        await attribute_entry(ctx.uow, ctx.user_id, args, is_new_user=new, channel="bot")
     if (
         not ctx.is_admin and message.chat.type == "private"
     ):  # the first /start's tag stays the source
         props = {"came_from": analytics.source_of(record.source or via), "new": new}
         analytics.on_commit(ctx.uow, ctx.user_id, "bot_start", props)
-    return record
+    return record, new
 
 
 async def _restart(message: Message, data: dict[str, object], args: str) -> None:
     """«🏠 Главное меню» (/start) and the start words: the main menu with its keys under the
     chat. Only a person without a language is asked for one first; «🌐 Язык» changes it later."""
     ctx = make_ctx(message, data)
-    record = await _register(ctx, message, args)
+    record, _ = await _register(ctx, message, args)
     await ctx.state.clear()
     # A command sends a new screen: editing the old one in place is invisible to a user who
     # cleared the chat on their side, and the command itself is deleted, so nothing would show.
@@ -62,7 +65,7 @@ async def _open_videos(message: Message, data: dict[str, object], count: int = 0
     the discount applies (services/newbie_offer.py). With a `count` — a button of a discount won
     in a game (services/game_discount_offer.py) — the payment screen of that many videos."""
     ctx = make_ctx(message, data, count)
-    record = await _register(ctx, message, "", via="videos")
+    record, _ = await _register(ctx, message, "", via="videos")
     await ctx.state.clear()
     opened = CONFIRM if count else "videos_regular"
     await run(message, ctx, opened if record.lang else "language", fresh=True)
@@ -74,10 +77,14 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
     site gets nothing of this account: its owner signs in there with the one-time link below.
     An account that took web_guests.MAX_GUESTS guests already takes no more: the bot says so."""
     ctx = make_ctx(message, data)
-    record = await _register(ctx, message, "", via="web")
+    record, new = await _register(ctx, message, "", via="web")
     token = ctx.config.bot_token.get_secret_value()
     guest_id = guest_of(token, args) if message.chat.type == "private" else None
-    merged = Merged.NOTHING if guest_id is None else await merge(ctx.uow, guest_id, ctx.user_id)
+    merged = (
+        Merged.NOTHING
+        if guest_id is None
+        else await merge(ctx.uow, guest_id, ctx.user_id, user_is_new=new)
+    )
     await ctx.uow.commit()
     await ctx.state.clear()
     if merged is Merged.FULL:  # the guest stays on the site; this account goes on in Telegram
@@ -92,12 +99,16 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
 async def _open_web_play(message: Message, data: dict[str, object], args: str) -> None:
     """/start play or /start play_web_...: lands on the rich `web_play` screen last."""
     ctx = make_ctx(message, data)
-    record = await _register(ctx, message, "", via="play")
+    record, new = await _register(ctx, message, "", via="play")
     await ctx.state.clear()
     if args.startswith(PLAY_PREFIX) and message.chat.type == "private":
         token = ctx.config.bot_token.get_secret_value()
         guest_id = guest_of(token, args)
-        merged = Merged.NOTHING if guest_id is None else await merge(ctx.uow, guest_id, ctx.user_id)
+        merged = (
+            Merged.NOTHING
+            if guest_id is None
+            else await merge(ctx.uow, guest_id, ctx.user_id, user_is_new=new)
+        )
         await ctx.uow.commit()
         if merged is Merged.MOVED and guest_id is not None:
             await adopted(ctx.bot, guest_id, ctx.user_id)

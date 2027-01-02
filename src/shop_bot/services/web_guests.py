@@ -25,9 +25,11 @@ from shop_bot.db.models.newbie_pings import NewbiePing
 from shop_bot.db.models.room import BONUS
 from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import User
+from shop_bot.db.models.staff import StaffLedger, UserAttribution
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import GUEST_MAX, GUEST_MIN, is_web_guest
+from shop_bot.services.staff.attribution import attribute_entry, merge_guest_attribution
 from shop_bot.services.web_access import sign
 from shop_bot.services.web_guest_ids import move_codes
 
@@ -60,13 +62,15 @@ async def adopted(bot: Bot, guest_id: int, user_id: int) -> None:
         await _web.adopted(bot, guest_id, user_id)
 
 
-async def new_guest(uow: Uow) -> int:
+async def new_guest(uow: Uow, *, ref_code: str = "") -> int:
     while True:
         guest_id = GUEST_MIN + secrets.randbelow(GUEST_MAX - GUEST_MIN)
         if await uow.users.get(guest_id) is None and await uow.web_chat.guest(guest_id) is None:
             break
     await uow.users.touch(guest_id, None, "", SOURCE)  # no name: greeted as a stranger
     await uow.web_chat.add_guest(guest_id)
+    if ref_code:
+        await attribute_entry(uow, guest_id, ref_code, is_new_user=True, channel="web")
     return guest_id
 
 
@@ -133,7 +137,13 @@ def _user_columns() -> list[Column]:
     id in any other column: web_guest_ids.py."""
     found = []
     for table in Base.metadata.sorted_tables:
-        if table.name in {User.__tablename__, WebGuest.__tablename__, WebAccess.__tablename__}:
+        if table.name in {
+            User.__tablename__,
+            WebGuest.__tablename__,
+            WebAccess.__tablename__,
+            UserAttribution.__tablename__,
+            StaffLedger.__tablename__,
+        }:
             continue
         for column in table.columns:
             to_users = any(
@@ -210,7 +220,7 @@ def _settle_wallet(guest: User, user: User) -> None:
     user.game_keys = (user.game_keys or 0) + (guest.game_keys or 0)
 
 
-async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
+async def merge(uow: Uow, guest_id: int, user_id: int, *, user_is_new: bool = False) -> Merged:
     """Moves the guest's account into `user_id`'s: purchases, prizes, history, and the tries as
     `_settle_tries` says. Where both have a row of something one per user, the Telegram account's
     stays, but never over a paid premium copy (`settle_guest`). NOTHING when there is no such guest
@@ -244,6 +254,7 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))
     await move_codes(uow, guest_id, user_id)
+    await merge_guest_attribution(uow, guest_id, user_id, user_is_new=user_is_new)
     await uow.premium.settle_guest(guest_id, user_id)
     await uow.game_streak.give_up_days(guest_id, user_id)
     await _move_all(uow.session, guest_id, user_id)

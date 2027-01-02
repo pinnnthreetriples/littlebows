@@ -16,6 +16,7 @@ COLUMNS = {
     },
     "StarMove": {"amount"},
     "TryKeyMove": {"amount"},
+    "StaffLedger": {"commission_usd_micros"},
     "Invoice": {"status", "cents", "stars"},
     "StarsPayment": {"status", "total_amount"},
     "PromoCode": {
@@ -29,6 +30,7 @@ COLUMNS = {
 WORDS = {
     "StarMove": {"StarMove"},
     "TryKeyMove": {"TryKeyMove"},
+    "StaffLedger": {"StaffLedger"},
     "Invoice": {"Invoice", "invoices", "invoice"},
     "StarsPayment": {"StarsPayment", "stars_payments"},
     "PromoCode": {"PromoCode", "promos", "promo"},

@@ -13,8 +13,11 @@ from aiohttp import web
 from shop_bot.repos.day_visits import SITE
 from shop_bot.repos.uow import Uow
 from shop_bot.services import day_visits, site_visits, web_access, web_guests
+from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.staff.attribution import claim_web_visit, record_web_visit
 from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import site_gate
@@ -97,12 +100,20 @@ async def login(request: web.Request) -> web.Response:
 
 async def guest(request: web.Request) -> web.Response:
     """«Начать»: a new guest, at home on the site until the bot is opened in Telegram."""
-    if refused := await _checked(request, request.app[GUESTS], await _json(request)):
+    body = await _json(request)
+    if refused := await _checked(request, request.app[GUESTS], body):
         return refused
+    ref = str(body.get("ref") or "")[:32]
+    secret = _token(request)
+    ip_hash = signal_hash(address(request), secret)
+    ua = f"{request.headers.get('User-Agent', '')}|{request.headers.get('Accept-Language', '')}"
+    ua_hash = signal_hash(ua, secret)
     async with request.app[MAKER]() as session:
         uow = Uow(session)
-        guest_id = await web_guests.new_guest(uow)
-        token = await web_access.session_for(uow, _token(request), guest_id)
+        guest_id = await web_guests.new_guest(uow, ref_code=ref)
+        if ip_hash or ua_hash:
+            await uow.antifraud.record_signal(guest_id, ip_hash, ua_hash, utc_now())
+        token = await web_access.session_for(uow, secret, guest_id)
         await uow.commit()
     return await _welcome(request, token, start=True)
 
@@ -124,7 +135,14 @@ async def hello(request: web.Request) -> web.Response:
     """The sign-in page's greeting again: the page has it from its HTML (page.py), but asks
     whenever it loads, so this is where the site's openings are counted (site_visits.py)."""
     agent = request.headers.get("User-Agent", "")
-    await site_visits.opened(request.app[MAKER], address(request), agent, request.app[CONFIG].tz)
+    addr = address(request)
+    await site_visits.opened(request.app[MAKER], addr, agent, request.app[CONFIG].tz)
+    ref = request.query.get("ref", "").strip()[:32]
+    if ref and (claimed := claim_web_visit(ref, addr, agent)) is not None:
+        async with request.app[MAKER]() as session:
+            uow = Uow(session)
+            if await record_web_visit(uow, ref, addr, agent, claimed=claimed):
+                await uow.commit()
     return web.json_response(await page.greeting(request.app))
 
 

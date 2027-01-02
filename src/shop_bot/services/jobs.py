@@ -82,7 +82,7 @@ async def _poll_one(
     # Every write is committed right away: no SQLite write lock is held across HTTP calls.
     invoice_id, cancelled = invoice.id, invoice.status == "cancelled"
     try:
-        done = await check_crypto(uow, client, invoice)
+        done = await check_crypto(uow, client, invoice, config=config)
     except BadReply as error:
         logger.warning("%s answered oddly for invoice %s: %s", invoice.method, invoice_id, error)
         return

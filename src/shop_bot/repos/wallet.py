@@ -258,7 +258,7 @@ class WalletRepo:
             update(Payout)
             .where(Payout.id == payout_id, Payout.status == "new", stopped)
             .values(status="sent", sent_at=sent_at)
-            .execution_options(synchronize_session=False)
+            .execution_options(synchronize_session="fetch")
         )
         return getattr(result, "rowcount", 0) == 1
 

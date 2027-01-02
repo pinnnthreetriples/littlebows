@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot import analytics
+from shop_bot.config import Settings
 from shop_bot.db.models.admin_alerts import AdminAlert
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
@@ -85,7 +86,7 @@ async def keep_manual_alert(uow: Uow, row: StarsPayment, problem: str = "") -> A
     )
 
 
-async def settle(uow: Uow, payment_id: int) -> Settled | None:
+async def settle(uow: Uow, payment_id: int, *, config: Settings | None = None) -> Settled | None:
     """Pays the invoice of the payment; None when the payment was already taken by someone.
 
     Raises SQLAlchemyError on a database failure: nothing is committed then, the payment stays
@@ -101,7 +102,7 @@ async def settle(uow: Uow, payment_id: int) -> Settled | None:
     invoice = await stars_invoice(uow, payment.payload)
     problem = _mismatch(payment, invoice) if settleable(payment) else "платёж не распознан"
     if not problem and invoice is not None:
-        claimed = await mark_paid(uow, invoice.id, payment.charge_id)
+        claimed = await mark_paid(uow, invoice.id, payment.charge_id, config=config)
         problem = "" if claimed else f"счёт №{invoice.id} уже оплачен другим платежом"
     if problem or invoice is None:
         payment.status = "manual"

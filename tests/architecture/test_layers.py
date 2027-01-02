@@ -17,7 +17,13 @@ MODULES = {".".join(path.relative_to(SRC).with_suffix("").parts) for path in SRC
 # Top to bottom. A module belongs to the longest name here that it starts with.
 LEVELS = (
     {"main", "__main__", "restore", "webapp.server"},  # put the parts together: import anything
-    {"handlers.__init__", "handlers.admin", "handlers.user", "handlers"}  # the screens
+    {
+        "handlers.__init__",
+        "handlers.admin",
+        "handlers.staff",
+        "handlers.user",
+        "handlers",
+    }  # the screens
     | {"middlewares", "webchat", "webapp"},
     {"services"},  # the rules
     {"payments", "keyboards"},
@@ -28,8 +34,16 @@ LEVELS = (
 LEVEL = {part: number for number, parts in enumerate(LEVELS) for part in parts}
 # Inside a level the parts do not import each other, except these: (importer, imported).
 SIDEWAYS = {
-    *(("handlers.__init__", part) for part in ("handlers.admin", "handlers.user", "handlers")),
-    *(("handlers.admin", "handlers"), ("handlers.user", "handlers"), ("webchat", "webapp")),
+    *(
+        ("handlers.__init__", part)
+        for part in ("handlers.admin", "handlers.staff", "handlers.user", "handlers")
+    ),
+    *(
+        ("handlers.admin", "handlers"),
+        ("handlers.staff", "handlers"),
+        ("handlers.user", "handlers"),
+        ("webchat", "webapp"),
+    ),
     *(("analytics", part) for part in ("anon", "config", "db")),
     *(("sentry", part) for part in ("anon", "config", "redact")),
 }

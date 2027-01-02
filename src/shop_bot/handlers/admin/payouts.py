@@ -17,6 +17,7 @@ from shop_bot.services import admin_journal, admins
 from shop_bot.services.games.pay_out import HELD, SECTION, notify_handled, request, warnings
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.staff.accounting import record_game_payout
 
 LIMIT = 20  # the latest payouts of one list
 HANDLED = "Эта выплата уже обработана другим админом."
@@ -130,6 +131,7 @@ async def _handle_claim(ctx: Ctx, payout_id: int, *, held: bool) -> Rendered:
     done = await ctx.uow.wallet.claim_payout(payout_id, utc_now(), held=held)
     payout = await ctx.uow.wallet.payout(payout_id)
     if done and payout is not None:
+        await record_game_payout(ctx.uow, payout)
         await _note(ctx, "payout_sent", payout)
         await ctx.uow.commit()
         await notify_handled(ctx.uow, ctx.bot, payout_id)

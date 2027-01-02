@@ -78,7 +78,7 @@ async def test_failed_settle_is_kept_and_the_job_delivers_it_once(
     invoice_id = await invoice(sessionmaker)
     attempts = 0
 
-    async def locked(*_args: object) -> None:
+    async def locked(*_args: object, **_kwargs: object) -> None:
         nonlocal attempts
         attempts += 1
         raise LOCKED
@@ -144,10 +144,10 @@ async def test_a_broken_payment_neither_blocks_others_nor_hides(
         bad_id = bad.id
     real = stars_paid.settle
 
-    async def buggy(uow: Uow, payment_id: int) -> object:
+    async def buggy(uow: Uow, payment_id: int, **kwargs: object) -> object:
         if payment_id == bad_id:
             raise RuntimeError("bug")
-        return await real(uow, payment_id)
+        return await real(uow, payment_id, **kwargs)
 
     monkeypatch.setattr(stars_paid, "settle", buggy)
     first, second = await _job(sessionmaker), await _job(sessionmaker)
